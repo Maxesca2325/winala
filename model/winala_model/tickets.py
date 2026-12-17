@@ -99,6 +99,9 @@ def best_selection(match: dict, mk: dict) -> dict | None:
             "label": LABELS[s["key"]].format(home=match["home_team"], away=match["away_team"]),
             "league": match["winala_league_id"], "kickoff_utc": match["kickoff_utc"],
             "home_team": match["home_team"], "away_team": match["away_team"],
+            # Canonical football-data names: settlement (step 6) finds the
+            # real score with these, never by guessing from the French name.
+            "winala_home": match.get("winala_home"), "winala_away": match.get("winala_away"),
             "probability": round(float(p), 4), "odds": s["odds"],
             "edge": round(float(p * s["odds"] - 1), 4),
             "book_margin_1x2": round(margin, 4) if margin is not None else None,

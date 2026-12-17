@@ -141,6 +141,32 @@ class Supabase:
         return self._call("GET", "/rest/v1/public_paryaj_tickets?select=*&order=ticket_day.desc&limit=200",
                           self.anon) or []
 
+    def get_public(self, path: str):
+        return self._call("GET", path, self.anon) or []
+
+    def rpc_public(self, fn: str, args: dict):
+        return self._call("POST", f"/rest/v1/rpc/{fn}", self.anon, args)
+
+    def _service(self):
+        if not self.service:
+            raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY absent")
+        return self.service
+
+    def patch_match(self, match_id: str, body: dict):
+        import urllib.parse
+        q = urllib.parse.quote(match_id, safe="")
+        return self._call("PATCH", f"/rest/v1/matches?id=eq.{q}", self._service(), body)
+
+    def upsert_free_match(self, body: dict):
+        import requests
+        r = requests.post(f"{self.url}/rest/v1/daily_free_match", json=body, timeout=40,
+                          headers={"apikey": self._service(),
+                                   "Authorization": f"Bearer {self._service()}",
+                                   "Content-Type": "application/json",
+                                   "Prefer": "resolution=merge-duplicates"})
+        if r.status_code >= 400:
+            raise RuntimeError(f"Supabase daily_free_match -> {r.status_code} {r.text[:300]}")
+
     def rpc(self, fn: str, args: dict):
         if not self.service:
             raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY absent : secret GitHub "
@@ -192,9 +218,6 @@ def main(argv: list[str] | None = None) -> int:
 
     # 2. Today's tickets, only the targets still missing.
     todo = missing_targets(existing, day)
-    if not todo:
-        print(f"{day} : tickets du jour déjà scellés, rien à faire (idempotent)")
-        return 0
     from . import paryaj, tickets as factory
     from .betcode import BetcodeRefused, make_betcode
     client = paryaj.Client()
@@ -206,6 +229,19 @@ def main(argv: list[str] | None = None) -> int:
               "aucun contournement.", file=sys.stderr)
         return 3
     print(f"Paryaj Lakay : {len(read['matches'])} matchs couverts lus")
+    # 7A first, the product: recorded analyses in the app (the person
+    # chooses their match). Tickets below stay as they were, undecided.
+    from . import app_analyses
+    try:
+        app_analyses.publish(db, read, now, dry_run=args.dry_run)
+    except paryaj.ParyajError:
+        raise
+    except Exception as e:
+        print(f"ÉCHEC APP WINALA (analyses) : {e}", file=sys.stderr)
+        return 4
+    if not todo:
+        print(f"{day} : tickets du jour déjà scellés (idempotent)")
+        return 0
     analysis = factory.analyse(read, now, args.window_days)
     print(f"modèle : {analysis['matches_matched']} appariés, "
           f"{analysis['matches_with_eligible_selection']} sélections éligibles")

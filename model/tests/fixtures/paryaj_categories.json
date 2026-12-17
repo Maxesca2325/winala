@@ -1,0 +1,458 @@
+[
+ {
+  "id": 23742,
+  "name": "Angleterre",
+  "eventsCount": 64,
+  "subCategories": [
+   {
+    "id": 24175,
+    "name": "Premier League",
+    "eventsCount": 20,
+    "subCategories": []
+   },
+   {
+    "id": 23744,
+    "name": "D3 Angleterre",
+    "eventsCount": 12,
+    "subCategories": []
+   },
+   {
+    "id": 23770,
+    "name": "League Two",
+    "eventsCount": 11,
+    "subCategories": []
+   },
+   {
+    "id": 23814,
+    "name": "National League",
+    "eventsCount": 9,
+    "subCategories": []
+   },
+   {
+    "id": 24145,
+    "name": "Championship",
+    "eventsCount": 12,
+    "subCategories": []
+   }
+  ]
+ },
+ {
+  "id": 23795,
+  "name": "Espagne",
+  "eventsCount": 69,
+  "subCategories": [
+   {
+    "id": 24119,
+    "name": "LaLiga",
+    "eventsCount": 20,
+    "subCategories": []
+   },
+   {
+    "id": 23797,
+    "name": "LaLiga 2",
+    "eventsCount": 10,
+    "subCategories": []
+   },
+   {
+    "id": 24049,
+    "name": "Seconde Division B",
+    "eventsCount": 20,
+    "subCategories": [
+     {
+      "id": 51380,
+      "name": "Groupe 1",
+      "eventsCount": 7,
+      "subCategories": []
+     },
+     {
+      "id": 51415,
+      "name": "Groupe 3",
+      "eventsCount": 3,
+      "subCategories": []
+     },
+     {
+      "id": 51451,
+      "name": "Groupe 2",
+      "eventsCount": 4,
+      "subCategories": []
+     },
+     {
+      "id": 51466,
+      "name": "Groupe 4",
+      "eventsCount": 3,
+      "subCategories": []
+     },
+     {
+      "id": 51510,
+      "name": "Groupe 5",
+      "eventsCount": 3,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 48118,
+    "name": "Coupe d'Espagne féminine",
+    "eventsCount": 2,
+    "subCategories": [
+     {
+      "id": 49320,
+      "name": "playoffs",
+      "eventsCount": 2,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 51511,
+    "name": "Primera Division Rfef",
+    "eventsCount": 20,
+    "subCategories": [
+     {
+      "id": 51512,
+      "name": "Groupe 2",
+      "eventsCount": 10,
+      "subCategories": []
+     },
+     {
+      "id": 51515,
+      "name": "Groupe 1",
+      "eventsCount": 10,
+      "subCategories": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 23709,
+  "name": "Allemagne",
+  "eventsCount": 40,
+  "subCategories": [
+   {
+    "id": 24118,
+    "name": "Bundesliga",
+    "eventsCount": 19,
+    "subCategories": []
+   },
+   {
+    "id": 24317,
+    "name": "Coupe d'Allemagne",
+    "eventsCount": 2,
+    "subCategories": [
+     {
+      "id": 25310,
+      "name": "playoffs",
+      "eventsCount": 2,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 23710,
+    "name": "Bundesliga 2",
+    "eventsCount": 9,
+    "subCategories": []
+   },
+   {
+    "id": 23766,
+    "name": "3. Liga",
+    "eventsCount": 10,
+    "subCategories": []
+   }
+  ]
+ },
+ {
+  "id": 23556,
+  "name": "Italie",
+  "eventsCount": 73,
+  "subCategories": [
+   {
+    "id": 24150,
+    "name": "Serie A",
+    "eventsCount": 20,
+    "subCategories": []
+   },
+   {
+    "id": 48762,
+    "name": "Supercoupe d'Italie",
+    "eventsCount": 1,
+    "subCategories": [
+     {
+      "id": 48763,
+      "name": "playoffs",
+      "eventsCount": 1,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 23557,
+    "name": "Serie C, Group C",
+    "eventsCount": 10,
+    "subCategories": []
+   },
+   {
+    "id": 23584,
+    "name": "Serie C, Group B",
+    "eventsCount": 10,
+    "subCategories": []
+   },
+   {
+    "id": 23620,
+    "name": "Serie C, Group A",
+    "eventsCount": 10,
+    "subCategories": []
+   },
+   {
+    "id": 24151,
+    "name": "Serie B",
+    "eventsCount": 10,
+    "subCategories": []
+   },
+   {
+    "id": 48008,
+    "name": "Championnat Primavera 2",
+    "eventsCount": 12,
+    "subCategories": [
+     {
+      "id": 48009,
+      "name": "Groupe A",
+      "eventsCount": 4,
+      "subCategories": []
+     },
+     {
+      "id": 48037,
+      "name": "Groupe B",
+      "eventsCount": 8,
+      "subCategories": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 23762,
+  "name": "France",
+  "eventsCount": 52,
+  "subCategories": [
+   {
+    "id": 24120,
+    "name": "Ligue 1",
+    "eventsCount": 18,
+    "subCategories": []
+   },
+   {
+    "id": 24329,
+    "name": "Coupe de France",
+    "eventsCount": 31,
+    "subCategories": [
+     {
+      "id": 25495,
+      "name": "playoffs",
+      "eventsCount": 30,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 24081,
+    "name": "Division 1 Féminine",
+    "eventsCount": 2,
+    "subCategories": []
+   },
+   {
+    "id": 24333,
+    "name": "Championnat National U19",
+    "eventsCount": 1,
+    "subCategories": [
+     {
+      "id": 24735,
+      "name": "Group A",
+      "eventsCount": 1,
+      "subCategories": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 24031,
+  "name": "Portugal",
+  "eventsCount": 32,
+  "subCategories": [
+   {
+    "id": 24232,
+    "name": "Primeira Liga",
+    "eventsCount": 9,
+    "subCategories": []
+   },
+   {
+    "id": 25580,
+    "name": "Coupe du Portugal",
+    "eventsCount": 1,
+    "subCategories": [
+     {
+      "id": 25581,
+      "name": "playoffs",
+      "eventsCount": 1,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 24231,
+    "name": "Seconde Division",
+    "eventsCount": 7,
+    "subCategories": []
+   },
+   {
+    "id": 24412,
+    "name": "Championnat D3",
+    "eventsCount": 1,
+    "subCategories": [
+     {
+      "id": 24413,
+      "name": "Gr. A",
+      "eventsCount": 1,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 24417,
+    "name": "D1 féminine",
+    "eventsCount": 1,
+    "subCategories": []
+   },
+   {
+    "id": 24418,
+    "name": "Championnat U19",
+    "eventsCount": 8,
+    "subCategories": [
+     {
+      "id": 51334,
+      "name": "North",
+      "eventsCount": 3,
+      "subCategories": []
+     },
+     {
+      "id": 51481,
+      "name": "South",
+      "eventsCount": 5,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 51484,
+    "name": "Liga Portugal 3",
+    "eventsCount": 5,
+    "subCategories": [
+     {
+      "id": 51485,
+      "name": "Groupe B",
+      "eventsCount": 3,
+      "subCategories": []
+     },
+     {
+      "id": 51617,
+      "name": "Groupe A",
+      "eventsCount": 2,
+      "subCategories": []
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 24112,
+  "name": "Turquie",
+  "eventsCount": 19,
+  "subCategories": [
+   {
+    "id": 24113,
+    "name": "Süper Lig",
+    "eventsCount": 9,
+    "subCategories": []
+   },
+   {
+    "id": 24174,
+    "name": "D2 Turquie",
+    "eventsCount": 10,
+    "subCategories": []
+   }
+  ]
+ },
+ {
+  "id": 23690,
+  "name": "Grèce",
+  "eventsCount": 11,
+  "subCategories": [
+   {
+    "id": 24487,
+    "name": "D1 Grèce",
+    "eventsCount": 8,
+    "subCategories": [
+     {
+      "id": 26162,
+      "name": "Super League",
+      "eventsCount": 8,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 48489,
+    "name": "Super League 2",
+    "eventsCount": 3,
+    "subCategories": []
+   }
+  ]
+ },
+ {
+  "id": 24406,
+  "name": "Turquie",
+  "eventsCount": 11,
+  "subCategories": [
+   {
+    "id": 25675,
+    "name": "2. Lig",
+    "eventsCount": 7,
+    "subCategories": [
+     {
+      "id": 47796,
+      "name": "Kirmizi",
+      "eventsCount": 2,
+      "subCategories": []
+     },
+     {
+      "id": 47797,
+      "name": "Beyaz",
+      "eventsCount": 5,
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 49725,
+    "name": "Ligue U19, Elite A",
+    "eventsCount": 1,
+    "subCategories": []
+   },
+   {
+    "id": 50221,
+    "name": "3. Lig Playoffs",
+    "eventsCount": 3,
+    "subCategories": [
+     {
+      "id": 176227,
+      "name": "1",
+      "eventsCount": 3,
+      "subCategories": []
+     }
+    ]
+   }
+  ]
+ }
+]

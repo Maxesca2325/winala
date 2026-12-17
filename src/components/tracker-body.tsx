@@ -41,7 +41,7 @@ export function TrackerBody() {
   useEffect(() => {
     if (!LIVE) return;
     sb()
-      .rpc("get_public_tracker", { p_limit: 1000 })
+      .rpc("get_public_tracker", { p_limit: 10000 })
       .then(({ data }) => setRows((data as TrackerRow[] | null) ?? []));
   }, []);
 

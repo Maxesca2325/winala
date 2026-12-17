@@ -72,7 +72,7 @@ class DailyTickets(unittest.TestCase):
 
 class SupabaseQueryEncoding(unittest.TestCase):
     def test_run2_recent_matches_query_is_encoded(self):
-        """Run #2 (2026-12-17): publish() re-read the last 30 days with a
+        """Run #2 (2026-12-17): publish() re-read pending matches with a
         raw '+00:00' in the URL; Supabase saw a space and answered 400
         invalid timestamp. Reproduce that exact call and prove the URL
         now round-trips."""
@@ -90,15 +90,19 @@ class SupabaseQueryEncoding(unittest.TestCase):
             app_analyses.publish(FakeDB(), {"matches": []}, now, dry_run=True)
         self.assertEqual(seen["path"], "/rest/v1/matches")
         self.assertEqual(seen["params"]["kickoff_time"],
-                         "gte.2026-11-17T23:19:00+00:00")
+                         "lte.2026-12-17T21:19:00+00:00")
         url = Supabase._path(seen["path"], seen["params"])
         self.assertNotIn("+00:00", url)          # the raw fault is gone
         self.assertIn("%2B00%3A00", url)
         parsed = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-        self.assertEqual(parsed["kickoff_time"], ["gte.2026-11-17T23:19:00+00:00"])
+        self.assertEqual(parsed["kickoff_time"], ["lte.2026-12-17T21:19:00+00:00"])
         self.assertEqual(parsed["select"],
                          ["id,league_id,home_team,away_team,kickoff_time,status"])
-        self.assertEqual(parsed["limit"], ["500"])
+        self.assertEqual(parsed["limit"], ["1000"])
+        # No date window, no prefix filter, oldest first: a backlog can
+        # never fall out of the settlement read again.
+        self.assertEqual(parsed["status"], ["eq.SCHEDULED"])
+        self.assertEqual(parsed["order"], ["kickoff_time.asc"])
 
     def test_every_parameter_is_encoded(self):
         url = Supabase._path("/rest/v1/matches",

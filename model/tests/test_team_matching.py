@@ -34,6 +34,24 @@ class T(unittest.TestCase):
         self.assertEqual(len(match_matches([m("pl","Arsenal FC","Hull City")],KNOWN,ref)[0]),1)
         acc,rej=match_matches([m("pl","Arsenal FC","Hull City","2026-12-21T15:00:00+00:00")],KNOWN,ref)
         self.assertEqual(acc,[]); self.assertIn("reference",rej[0]["reason"])
+    def test_coverage_lot1_verified_spellings(self):
+        known={"championship":{"QPR","Wolves"},"scotland":{"Hearts","Celtic"},
+               "eredivisie":{"Den Haag","Nijmegen"},"jupiler":{"Gent","Mechelen"}}
+        acc,rej=match_matches([m("championship","Queens Park Rangers","Wolverhampton Wanderers FC",i=1),
+            m("scotland","Heart of Midlothian FC","Celtic Glasgow",i=2),
+            m("eredivisie","ADO La Haye","NEC Nimègue",i=3),
+            m("jupiler","La Gantoise","FC Malines",i=4)],known)
+        self.assertEqual((len(acc),rej),(4,[]))
+        self.assertEqual([a["winala_home"] for a in acc],["QPR","Hearts","Den Haag","Gent"])
+    def test_coverage_tables_agree_everywhere(self):
+        # A league in one table only breaks the pipeline (FK or KeyError):
+        # reader, divisions and app names must cover exactly the same set.
+        from winala_model import paryaj
+        from winala_model.app_analyses import LEAGUE_NAMES
+        from winala_model.team_matching import DIVISIONS
+        self.assertEqual({lg.winala_id for lg in paryaj.LEAGUES},set(DIVISIONS))
+        self.assertEqual(set(DIVISIONS),set(LEAGUE_NAMES))
+        self.assertEqual(len(DIVISIONS),16)
     def test_alias_table_is_one_to_one_per_league(self):
         for lg,table in ALIASES.items():
             self.assertEqual(len(set(table.values())),len(table),lg)

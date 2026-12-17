@@ -28,13 +28,17 @@ from zoneinfo import ZoneInfo
 UTC = timezone.utc
 HAITI = ZoneInfo("America/Port-au-Prince")
 VOID_AFTER_DAYS = 7
-# Verified in production public.leagues on 2026-12-17: all 12 covered
-# leagues already exist, no migration needed.
+# Verified in production public.leagues on 2026-12-17 (public read):
+# all 16 covered leagues already exist there, championship, scotland,
+# eredivisie and jupiler included -- no migration needed for this lot.
+# Names below are the production spellings.
 LEAGUE_NAMES = {"pl": "Premier League", "bundesliga": "Bundesliga",
                 "bundesliga2": "2. Bundesliga", "seriea": "Serie A",
                 "serieb": "Serie B", "liga": "La Liga", "liga2": "La Liga 2",
                 "l1": "Ligue 1", "l2": "Ligue 2", "liga-pt": "Primeira Liga",
-                "super-lig": "Süper Lig", "super-league-gr": "Super League"}
+                "super-lig": "Süper Lig", "super-league-gr": "Super League",
+                "championship": "Championship", "scotland": "Scottish Premiership",
+                "eredivisie": "Eredivisie", "jupiler": "Pro League"}
 
 
 def _pct(p: float) -> str:
@@ -162,7 +166,14 @@ def pick_result(market: str, pick: str, home: str, away: str, hg: int, ag: int) 
 def settlement_plan(matches: list[dict], tracker: list[dict], results: list[dict],
                     known: dict, now: datetime) -> dict:
     """Pure plan: finished (exact score), postponed (>7 days, no result),
-    still waiting. Only paryaj- matches; SportScore rows are not guessed."""
+    still waiting. EVERY scheduled match, whatever its source prefix
+    (paryaj-, legacy SportScore ss-, fd-): the old rows were the bug --
+    118 played matches stayed SCHEDULED because 7A only looked at
+    paryaj- and the SportScore settler never wrote. Legacy names resolve
+    through the verified aliases in team_matching; a name that does not
+    resolve exactly gets no score, never a guess, and falls to the
+    >7-days POSTPONED/refund rule. History is settled or voided, never
+    deleted."""
     from .daily_tickets import find_score
     from .team_matching import resolve_team
     finished, postponed, waiting = [], [], []
@@ -171,7 +182,7 @@ def settlement_plan(matches: list[dict], tracker: list[dict], results: list[dict
         if r.get("result") is None and r.get("predicted_pick"):
             picks.setdefault(r["match_id"], []).append(r)
     for m in matches:
-        if not str(m["id"]).startswith("paryaj-") or m.get("status") != "SCHEDULED":
+        if m.get("status") != "SCHEDULED":
             continue
         kickoff = datetime.fromisoformat(str(m["kickoff_time"]).replace("Z", "+00:00"))
         if kickoff > now - timedelta(hours=2):
@@ -194,38 +205,91 @@ def settlement_plan(matches: list[dict], tracker: list[dict], results: list[dict
     return {"finished": finished, "postponed": postponed, "waiting": waiting}
 
 
-def publish(db, read: dict, now: datetime, dry_run: bool = False) -> dict:
-    """Settle/refund first, then record analyses and free matches. Loud."""
+def open_picks(db, match_ids: list[str]) -> list[dict]:
+    """All still-open tracker picks for these matches, read with
+    service_role. NOT get_public_tracker: that RPC is capped at 500 rows,
+    newest first (125 matches), so old picks silently fall out of it --
+    settling from it would mark a match FINISHED with its picks forever
+    open. Chunked so neither the URL nor PostgREST's row cap truncates.
+    Without a service key (local dry-run) fall back to the public RPC and
+    say so: that view may be incomplete."""
+    if not getattr(db, "service", ""):
+        print("RÈGLEMENT : pas de clé service_role, tracker public seulement "
+              "(plafonné à 500 lignes, peut être incomplet)")
+        return db.rpc_public("get_public_tracker", {"p_limit": 500}) or []
+    rows = []
+    for i in range(0, len(match_ids), 100):
+        ids = ",".join(f'"{mid}"' for mid in match_ids[i:i + 100])
+        rows += db.get_service("/rest/v1/predictions_results",
+                               {"select": "match_id,market,predicted_pick,result",
+                                "result": "is.null", "match_id": f"in.({ids})",
+                                "limit": 1000})
+    return rows
+
+
+def settle_open_matches(db, now: datetime, dry_run: bool = False,
+                        known: dict | None = None) -> dict:
+    """Drain EVERY past SCHEDULED match, whatever its prefix, from real
+    free results -- or POSTPONED/refund after 7 days. Standalone on
+    purpose: the daily pipeline calls this BEFORE reading Paryaj Lakay,
+    so a Paryaj outage or 403 can never again freeze the public history
+    (the 2026-11-24 SportScore backlog stayed at 0 settled for weeks
+    because settlement lived inside a pipeline that no longer ran).
+    Paginated oldest-first, no date window, no prefix filter: the old
+    30-day, unordered, limit-500 read let a backlog fall out of the
+    window. Params as a dict, encoded by the client: an ISO date ends
+    in +00:00 and a raw '+' in a URL is read as a space by Supabase
+    (run #2 failure). Never deletes, never invents a score."""
     from .daily_tickets import free_results
-    analysed = analyse_matches(read, now)
-    payloads, known = analysed["payloads"], analysed["known"]
-    since = (now - timedelta(days=30)).isoformat()
-    # Params as a dict, encoded by the client: 'since' ends in +00:00 and
-    # a raw '+' in a URL is read as a space by Supabase (run #2 failure).
-    matches = db.get_public("/rest/v1/matches",
-                            {"select": "id,league_id,home_team,away_team,kickoff_time,status",
-                             "kickoff_time": f"gte.{since}", "limit": 500})
-    pending_leagues = {m["league_id"] for m in matches
-                       if str(m["id"]).startswith("paryaj-") and m.get("status") == "SCHEDULED"
-                       and m["league_id"] in LEAGUE_NAMES}
+    known = dict(known or {})
+    matches, offset = [], 0
+    while True:
+        page = db.get_public("/rest/v1/matches",
+                             {"select": "id,league_id,home_team,away_team,kickoff_time,status",
+                              "status": "eq.SCHEDULED",
+                              "kickoff_time": f"lte.{(now - timedelta(hours=2)).isoformat()}",
+                              "order": "kickoff_time.asc", "limit": 1000, "offset": offset})
+        matches += page
+        if len(page) < 1000:
+            break
+        offset += 1000
+    pending_leagues = {m["league_id"] for m in matches if m["league_id"] in LEAGUE_NAMES}
     plan = {"finished": [], "postponed": [], "waiting": []}
-    if pending_leagues:
+    if matches:
         for lg in pending_leagues:  # aliases need that league's known teams
             if lg not in known:
                 from . import data
                 from .team_matching import DIVISIONS
                 h = data.load_history(DIVISIONS[lg], 2023)
                 known[lg] = set(h.HomeTeam) | set(h.AwayTeam)
-        tracker = db.rpc_public("get_public_tracker", {"p_limit": 500}) or []
-        plan = settlement_plan(matches, tracker, free_results(pending_leagues), known, now)
+        tracker = open_picks(db, [m["id"] for m in matches])
+        plan = settlement_plan(matches, tracker,
+                               free_results(pending_leagues) if pending_leagues else [],
+                               known, now)
     if not dry_run:
         for f in plan["finished"]:
-            for p in f["picks"]:
+            for pk in f["picks"]:
                 db.rpc("settle_prediction", {"p_match_id": f["match"]["id"],
-                                             "p_market": p["market"], "p_result": p["result"]})
+                                             "p_market": pk["market"], "p_result": pk["result"]})
             db.patch_match(f["match"]["id"], {"status": "FINISHED"})
         for m in plan["postponed"]:
             db.patch_match(m["id"], {"status": "POSTPONED"})  # refund trigger
+    print(f"RÈGLEMENT HISTORIQUE : {len(matches)} matchs passés en attente, "
+          f"{len(plan['finished'])} réglés avec un vrai score, "
+          f"{len(plan['postponed'])} reportés/remboursés (aucun résultat après "
+          f"{VOID_AFTER_DAYS} jours), {len(plan['waiting'])} en attente de résultat")
+    return plan
+
+
+def publish(db, read: dict, now: datetime, dry_run: bool = False,
+            plan: dict | None = None) -> dict:
+    """Settle/refund first (unless the caller already did, before the
+    Paryaj read), then record analyses and free matches. Loud."""
+    analysed = analyse_matches(read, now)
+    payloads, known = analysed["payloads"], analysed["known"]
+    if plan is None:
+        plan = settle_open_matches(db, now, dry_run=dry_run, known=known)
+    if not dry_run:
         for p in payloads:
             db.rpc("ingest_prediction", {"p_match": p["match"], "p_type": "STANDARD",
                                          "p_output": p["output"]})

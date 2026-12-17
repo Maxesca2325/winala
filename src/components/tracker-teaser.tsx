@@ -12,7 +12,7 @@ export function TrackerTeaser() {
   useEffect(() => {
     if (!LIVE) return;
     sb()
-      .rpc("get_public_tracker", { p_limit: 500 })
+      .rpc("get_public_tracker", { p_limit: 10000 })
       .then(({ data }) => setRows((data as TrackerRow[] | null) ?? []));
   }, []);
   const s = summarize(rows.filter((r) => r.market === "1X2"));

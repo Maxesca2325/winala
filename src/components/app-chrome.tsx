@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useOffline } from "next/offline";
-import { ChartNoAxesColumn, Coins, ListOrdered, Plus, WifiOff } from "lucide-react";
+import { ChartNoAxesColumn, Coins, ListOrdered, Plus, Ticket, WifiOff } from "lucide-react";
 import { LogoMark } from "./logo";
+import { useBasket } from "@/lib/basket";
 import { useWallet } from "@/lib/demo-wallet";
 import { LIVE, useAuth, useCreditsOnFocus } from "@/lib/backend";
 
@@ -77,19 +78,21 @@ export function DemoBanner() {
 }
 
 const tabs = [
-  { href: "/app", label: "Matchs", icon: ListOrdered, match: (p: string) => p === "/app" || p.startsWith("/app/match") },
-  { href: "/tracker", label: "Historique", icon: ChartNoAxesColumn, match: (p: string) => p.startsWith("/tracker") },
-  { href: "/app/credits", label: "Crédits", icon: Coins, match: (p: string) => p.startsWith("/app/credits") },
+  { href: "/app", label: "Matchs", icon: ListOrdered, badge: false, match: (p: string) => p === "/app" || p.startsWith("/app/match") },
+  { href: "/app/ticket", label: "Mon ticket", icon: Ticket, badge: true, match: (p: string) => p.startsWith("/app/ticket") },
+  { href: "/tracker", label: "Historique", icon: ChartNoAxesColumn, badge: false, match: (p: string) => p.startsWith("/tracker") },
+  { href: "/app/credits", label: "Crédits", icon: Coins, badge: false, match: (p: string) => p.startsWith("/app/credits") },
 ];
 
 export function BottomNav() {
   const path = usePathname();
+  const count = useBasket().length;
   return (
     <nav
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
     >
-      <ul className="mx-auto grid max-w-2xl grid-cols-3">
+      <ul className="mx-auto grid max-w-2xl grid-cols-4">
         {tabs.map((t) => {
           const active = t.match(path);
           const Icon = t.icon;
@@ -98,11 +101,22 @@ export function BottomNav() {
               <Link
                 href={t.href}
                 aria-current={active ? "page" : undefined}
+                aria-label={t.badge && count > 0 ? `${t.label}, ${count} sélection${count > 1 ? "s" : ""}` : undefined}
                 className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[0.72rem] font-semibold ${
                   active ? "text-accent-ink" : "text-text-2 hover:text-text"
                 }`}
               >
-                <Icon size={20} aria-hidden="true" />
+                <span className="relative">
+                  <Icon size={20} aria-hidden="true" />
+                  {t.badge && count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[0.62rem] font-bold text-on-accent"
+                    >
+                      {count}
+                    </span>
+                  )}
+                </span>
                 {t.label}
               </Link>
             </li>

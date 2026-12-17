@@ -27,6 +27,19 @@ class TestResolveLeagues(unittest.TestCase):
         # absent must be reported, never guessed.
         self.assertEqual(missing, ["l2"])
 
+    def test_coverage_lot1_exact_category_ids(self):
+        # Live 2026-12-17: Championship (England, not Scotland's),
+        # Premiership leaf under D1 Écosse, Eredivisie, D1 Belgique.
+        found, missing = paryaj.resolve_leagues(self.categories)
+        by_id = {lg.winala_id: cid for cid, lg in found.items()}
+        self.assertEqual({k: by_id[k] for k in
+                          ("championship", "scotland", "eredivisie", "jupiler")},
+                         {"championship": 24145, "scotland": 76896,
+                          "eredivisie": 24166, "jupiler": 25667})
+        self.assertNotIn(23817, found)  # Scottish Championship: not this lot
+        self.assertNotIn(24149, found)  # D1 Écosse parent: no event carries it
+        self.assertEqual(missing, ["l2"])
+
     def test_premier_league_category_id(self):
         found, _ = paryaj.resolve_leagues(self.categories)
         pl = [cid for cid, lg in found.items() if lg.winala_id == "pl"]

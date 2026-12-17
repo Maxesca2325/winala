@@ -6,6 +6,38 @@
 
 export type Risk = "Faible" | "Moyen" | "Élevé";
 
+/**
+ * Step 7B: the Paryaj Lakay selections recorded with a LOCKED analysis
+ * (model/winala_model/app_analyses.py). This block only ever arrives through
+ * unlock/get_analysis for a match the person unlocked (or the free match):
+ * never on public cards, never in demo data, never shown locked. Keys are
+ * the model's own: 1x2:1|x|2, dc:1x|x2|12, btts:yes|no,
+ * goals:over_1.5|under_1.5|over_2.5|… (tickets.py LABELS).
+ */
+export interface ParyajSelection {
+  key: string;
+  selection_id: number;
+  odds: number;
+  label: string;
+  /** Model probability of this selection, 0..1. */
+  probability: number;
+  market_name: string | null;
+  line: number | null;
+  name: string | null;
+}
+
+export interface ParyajBlock {
+  event_id: number;
+  display_id: number | null;
+  /** When the odds were actually read at Paryaj Lakay (ISO, UTC). */
+  odds_read_at: string | null;
+  kickoff_utc: string;
+  league: string;
+  winala_home?: string | null;
+  winala_away?: string | null;
+  selections: ParyajSelection[];
+}
+
 export interface ModelOutput {
   match_id: string;
   probabilities: { home: number; draw: number; away: number };
@@ -30,6 +62,8 @@ export interface ModelOutput {
   } | null;
   key_arguments: [string, string, string] | string[];
   risk_level: Risk;
+  /** Unlocked analyses only (see ParyajBlock). Absent on old/demo analyses. */
+  paryaj?: ParyajBlock;
 }
 
 export type Confidence = "faible" | "moyenne" | "élevée";

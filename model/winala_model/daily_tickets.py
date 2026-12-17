@@ -155,6 +155,12 @@ class Supabase:
     def get_public(self, path: str, params: dict | None = None):
         return self._call("GET", path, self.anon, params=params) or []
 
+    def get_service(self, path: str, params: dict | None = None):
+        """service_role read. Needed for settlement: the public tracker RPC
+        is capped at 500 rows, newest first, so old open picks fall out of
+        it and would be orphaned when their match is marked FINISHED."""
+        return self._call("GET", path, self._service(), params=params) or []
+
     def rpc_public(self, fn: str, args: dict):
         return self._call("POST", f"/rest/v1/rpc/{urllib.parse.quote(fn, safe='')}",
                           self.anon, args)
@@ -191,7 +197,9 @@ def free_results(leagues: set[str]) -> list[dict]:
     from .team_matching import DIVISIONS
     out = []
     for lg in sorted(leagues):
-        h = data.load_history(DIVISIONS[lg], data.current_season_start())
+        # Previous season too: a backlog that crosses 1 July must
+        # still find its real results instead of being voided.
+        h = data.load_history(DIVISIONS[lg], data.current_season_start() - 1)
         for _, r in h.iterrows():
             out.append({"league": lg, "home": r["HomeTeam"], "away": r["AwayTeam"],
                         "kickoff": r["kickoff"].to_pydatetime(),
@@ -228,6 +236,16 @@ def main(argv: list[str] | None = None) -> int:
                 db.rpc("settle_paryaj_ticket",
                        {"p_id": t["id"], "p_result": s["result"], "p_settlement": s})
 
+    # 1b. App history next, BEFORE any Paryaj read: a Paryaj outage or
+    # 403 must never freeze settlement again (0 settled for weeks after
+    # the SportScore pipeline stopped, 2026-11-24 -> 2026-12-17).
+    from . import app_analyses
+    try:
+        settled_plan = app_analyses.settle_open_matches(db, now, dry_run=args.dry_run)
+    except Exception as e:
+        print(f"ÉCHEC RÈGLEMENT HISTORIQUE : {e}", file=sys.stderr)
+        return 4
+
     # 2. Today's tickets, only the targets still missing.
     todo = missing_targets(existing, day)
     from . import paryaj, tickets as factory
@@ -243,9 +261,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Paryaj Lakay : {len(read['matches'])} matchs couverts lus")
     # 7A first, the product: recorded analyses in the app (the person
     # chooses their match). Tickets below stay as they were, undecided.
-    from . import app_analyses
     try:
-        app_analyses.publish(db, read, now, dry_run=args.dry_run)
+        app_analyses.publish(db, read, now, dry_run=args.dry_run, plan=settled_plan)
     except paryaj.ParyajError:
         raise
     except Exception as e:

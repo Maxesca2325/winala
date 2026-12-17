@@ -7,6 +7,8 @@ import { ChevronLeft, Gift, LoaderCircle, RotateCcw, TrendingUp } from "lucide-r
 import { AnalysisView, Crest, LockedPreview } from "./analysis";
 import { MatchHeader } from "./match-header";
 import { MatchAnalysis } from "./match-analysis";
+import { ParyajSelections } from "./paryaj-selections";
+import { BatchFooter, BatchNav } from "./batch-unlock";
 import { demoMatchById, leagueById } from "@/lib/demo-data";
 import { errorText, haitiDay, haitiTime, LIVE, sb, teamFromName, useAuth, type Analysis, type MatchCard } from "@/lib/backend";
 
@@ -19,7 +21,10 @@ function Back() {
 }
 
 export function MatchView() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  // A lot unlocked together (7B): repeated params, static-route friendly.
+  const lot = params.getAll("lot");
   if (!LIVE) {
     const match = demoMatchById(id);
     if (!match) return <NotFound />;
@@ -31,7 +36,9 @@ export function MatchView() {
       </div>
     );
   }
-  return <LiveMatch id={id} />;
+  // Keyed by match: walking a lot must never show the previous analysis
+  // (or its selections) while the next one loads on a slow connection.
+  return <LiveMatch key={id} id={id} lot={lot} />;
 }
 
 function NotFound() {
@@ -43,7 +50,7 @@ function NotFound() {
   );
 }
 
-function LiveMatch({ id }: { id: string }) {
+function LiveMatch({ id, lot }: { id: string; lot: string[] }) {
   const { session, ready, credits, setCredits } = useAuth();
   const [card, setCard] = useState<MatchCard | null | undefined>(undefined);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -79,6 +86,7 @@ function LiveMatch({ id }: { id: string }) {
   return (
     <div className="space-y-3">
       <Back />
+      <BatchNav id={id} lot={lot} />
       <div className="rounded-card border border-line bg-surface p-4">
         <div className="mb-4 flex items-center justify-between text-xs text-text-2">
           <span className="font-semibold">{card.league_name}</span>
@@ -131,6 +139,16 @@ function LiveMatch({ id }: { id: string }) {
             lineupUpdated={analysis.is_lineup_updated}
             demo={false}
           />
+          {/* 7B: only the unlocked content carries the paryaj block, and
+              only before kickoff — never locked, never in demo. */}
+          {!started && analysis.content.paryaj && (
+            <ParyajSelections
+              matchId={card.id}
+              home={card.home_team}
+              away={card.away_team}
+              paryaj={analysis.content.paryaj}
+            />
+          )}
         </>
       ) : (
         <div className="space-y-3">
@@ -159,6 +177,7 @@ function LiveMatch({ id }: { id: string }) {
           )}
         </div>
       )}
+      <BatchFooter id={id} lot={lot} />
     </div>
   );
 }

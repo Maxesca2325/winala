@@ -72,6 +72,17 @@ LEAGUES = [
     LeagueMap("liga-pt", "Portugal", ("Primeira Liga",)),
     LeagueMap("super-lig", "Turquie", ("Süper Lig", "Super Lig")),
     LeagueMap("super-league-gr", "Grèce", ("Super League",)),
+    # Coverage lot 1, verified live 2026-12-17 (category ids 24145, 76896,
+    # 24166, 25667): already in data.LEAGUES and in production
+    # public.leagues, free football-data history (E1/SC0/N1/B1), every
+    # current team aliased in team_matching. Scotland is the LEAF
+    # "Premiership" under "D1 Écosse" -- accepting the parent name too
+    # would resolve the parent id, which no event carries. Same reason
+    # Greece above is the leaf "Super League", not "D1 Grèce".
+    LeagueMap("championship", "Angleterre", ("Championship",)),
+    LeagueMap("scotland", "Ecosse", ("Premiership",)),
+    LeagueMap("eredivisie", "Pays-Bas", ("Eredivisie",)),
+    LeagueMap("jupiler", "Belgique", ("D1 Belgique",)),
 ]
 
 

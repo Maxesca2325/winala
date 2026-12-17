@@ -454,5 +454,152 @@
     ]
    }
   ]
+ },
+ {
+  "id": 23816,
+  "parentEventCategoryId": 101,
+  "name": "Ecosse",
+  "eventsCount": 18,
+  "priority": 99,
+  "path": "/101/",
+  "iconUrl": "gb",
+  "subCategories": [
+   {
+    "id": 23817,
+    "parentEventCategoryId": 23816,
+    "name": "Championship",
+    "eventsCount": 5,
+    "priority": 99,
+    "path": "/101/23816/",
+    "subCategories": []
+   },
+   {
+    "id": 24043,
+    "parentEventCategoryId": 23816,
+    "name": "League One",
+    "eventsCount": 3,
+    "priority": 99,
+    "path": "/101/23816/",
+    "subCategories": []
+   },
+   {
+    "id": 24149,
+    "parentEventCategoryId": 23816,
+    "name": "D1 Écosse",
+    "eventsCount": 6,
+    "priority": 99,
+    "path": "/101/23816/",
+    "iconUrl": "https://hgstorageprod.blob.core.windows.net/ligues/Scottish-Premiership.png",
+    "subCategories": [
+     {
+      "id": 76896,
+      "parentEventCategoryId": 24149,
+      "name": "Premiership",
+      "eventsCount": 6,
+      "priority": 99,
+      "path": "/101/23816/24149/",
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 24241,
+    "parentEventCategoryId": 23816,
+    "name": "League Two",
+    "eventsCount": 4,
+    "priority": 99,
+    "path": "/101/23816/",
+    "subCategories": []
+   }
+  ]
+ },
+ {
+  "id": 23725,
+  "parentEventCategoryId": 101,
+  "name": "Pays-Bas",
+  "eventsCount": 22,
+  "priority": 18,
+  "path": "/101/",
+  "iconUrl": "nl",
+  "subCategories": [
+   {
+    "id": 24166,
+    "parentEventCategoryId": 23725,
+    "name": "Eredivisie",
+    "eventsCount": 12,
+    "priority": 15,
+    "path": "/101/23725/",
+    "iconUrl": "https://hgstorageprod.blob.core.windows.net/ligues/Eredivisie.png",
+    "subCategories": []
+   },
+   {
+    "id": 23826,
+    "parentEventCategoryId": 23725,
+    "name": "Eerste Divisie",
+    "eventsCount": 10,
+    "priority": 99,
+    "path": "/101/23725/",
+    "iconUrl": "https://hgstorageprod.blob.core.windows.net/ligues/eerst-divisie-pays-bas.png",
+    "subCategories": []
+   },
+   {
+    "id": 24746,
+    "parentEventCategoryId": 23725,
+    "name": "Tweede Divisie",
+    "eventsCount": 1,
+    "priority": 99,
+    "path": "/101/23725/",
+    "subCategories": []
+   }
+  ]
+ },
+ {
+  "id": 23864,
+  "parentEventCategoryId": 101,
+  "name": "Belgique",
+  "eventsCount": 18,
+  "priority": 99,
+  "path": "/101/",
+  "iconUrl": "be",
+  "subCategories": [
+   {
+    "id": 23865,
+    "parentEventCategoryId": 23864,
+    "name": "Super League, Femmes",
+    "eventsCount": 4,
+    "priority": 99,
+    "path": "/101/23864/",
+    "subCategories": [
+     {
+      "id": 23866,
+      "parentEventCategoryId": 23865,
+      "name": "Superleague, Women",
+      "eventsCount": 4,
+      "priority": 99,
+      "path": "/101/23864/23865/",
+      "subCategories": []
+     }
+    ]
+   },
+   {
+    "id": 24193,
+    "parentEventCategoryId": 23864,
+    "name": "Division 1B",
+    "eventsCount": 5,
+    "priority": 99,
+    "path": "/101/23864/",
+    "subCategories": []
+   },
+   {
+    "id": 25667,
+    "parentEventCategoryId": 23864,
+    "name": "D1 Belgique",
+    "eventsCount": 9,
+    "priority": 99,
+    "path": "/101/23864/",
+    "iconUrl": "https://hgstorageprod.blob.core.windows.net/ligues/jupiler-pro-league.png",
+    "subCategories": []
+   }
+  ]
  }
 ]

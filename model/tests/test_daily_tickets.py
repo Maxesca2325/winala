@@ -1,8 +1,12 @@
 import unittest
+import urllib.parse
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
-from winala_model.daily_tickets import (find_score, leg_result, missing_targets,
-                                        seal_payload, settle_ticket, ticket_result)
+from winala_model import app_analyses
+from winala_model.daily_tickets import (Supabase, find_score, leg_result,
+                                        missing_targets, seal_payload,
+                                        settle_ticket, ticket_result)
 
 UTC = timezone.utc
 K = datetime(2026, 12, 19, 17, 0, tzinfo=UTC)
@@ -64,6 +68,45 @@ class DailyTickets(unittest.TestCase):
         self.assertEqual(p["first_kickoff"], K.isoformat())
         self.assertEqual(p["betcode"], "915064")
         self.assertEqual(len(p["legs"]), 2)
+
+
+class SupabaseQueryEncoding(unittest.TestCase):
+    def test_run2_recent_matches_query_is_encoded(self):
+        """Run #2 (2026-12-17): publish() re-read the last 30 days with a
+        raw '+00:00' in the URL; Supabase saw a space and answered 400
+        invalid timestamp. Reproduce that exact call and prove the URL
+        now round-trips."""
+        now = datetime(2026, 12, 17, 23, 19, tzinfo=UTC)
+        seen = {}
+
+        class FakeDB:
+            def get_public(self, path, params=None):
+                seen["path"], seen["params"] = path, params
+                return []
+
+        with mock.patch.object(app_analyses, "analyse_matches",
+                               return_value={"payloads": [], "rejected": [],
+                                             "known": {}}):
+            app_analyses.publish(FakeDB(), {"matches": []}, now, dry_run=True)
+        self.assertEqual(seen["path"], "/rest/v1/matches")
+        self.assertEqual(seen["params"]["kickoff_time"],
+                         "gte.2026-11-17T23:19:00+00:00")
+        url = Supabase._path(seen["path"], seen["params"])
+        self.assertNotIn("+00:00", url)          # the raw fault is gone
+        self.assertIn("%2B00%3A00", url)
+        parsed = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        self.assertEqual(parsed["kickoff_time"], ["gte.2026-11-17T23:19:00+00:00"])
+        self.assertEqual(parsed["select"],
+                         ["id,league_id,home_team,away_team,kickoff_time,status"])
+        self.assertEqual(parsed["limit"], ["500"])
+
+    def test_every_parameter_is_encoded(self):
+        url = Supabase._path("/rest/v1/matches",
+                             {"id": "eq.paryaj-1&status=eq.X Y", "select": "*"})
+        parsed = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        self.assertEqual(parsed, {"id": ["eq.paryaj-1&status=eq.X Y"],
+                                  "select": ["*"]})
+        self.assertEqual(Supabase._path("/rest/v1/rpc/x"), "/rest/v1/rpc/x")
 
 
 if __name__ == "__main__":

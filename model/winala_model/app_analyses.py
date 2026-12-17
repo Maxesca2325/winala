@@ -200,8 +200,11 @@ def publish(db, read: dict, now: datetime, dry_run: bool = False) -> dict:
     analysed = analyse_matches(read, now)
     payloads, known = analysed["payloads"], analysed["known"]
     since = (now - timedelta(days=30)).isoformat()
-    matches = db.get_public(f"/rest/v1/matches?select=id,league_id,home_team,away_team,"
-                            f"kickoff_time,status&kickoff_time=gte.{since}&limit=500")
+    # Params as a dict, encoded by the client: 'since' ends in +00:00 and
+    # a raw '+' in a URL is read as a space by Supabase (run #2 failure).
+    matches = db.get_public("/rest/v1/matches",
+                            {"select": "id,league_id,home_team,away_team,kickoff_time,status",
+                             "kickoff_time": f"gte.{since}", "limit": 500})
     pending_leagues = {m["league_id"] for m in matches
                        if str(m["id"]).startswith("paryaj-") and m.get("status") == "SCHEDULED"
                        and m["league_id"] in LEAGUE_NAMES}

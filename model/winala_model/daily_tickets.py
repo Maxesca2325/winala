@@ -36,6 +36,7 @@ import argparse
 import json
 import os
 import sys
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -128,8 +129,17 @@ class Supabase:
         self.anon = os.environ["SUPABASE_ANON_KEY"].strip()
         self.service = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 
-    def _call(self, method: str, path: str, key: str, body: dict | None = None):
+    @staticmethod
+    def _path(path: str, params: dict | None = None) -> str:
+        """Encode EVERY query parameter. Never interpolate one into a path:
+        a raw ISO date carries '+00:00', and an unencoded '+' reaches
+        Supabase as a space (run #2, 2026-12-17: 400 invalid timestamp)."""
+        return f"{path}?{urllib.parse.urlencode(params)}" if params else path
+
+    def _call(self, method: str, path: str, key: str, body: dict | None = None,
+              params: dict | None = None):
         import requests
+        path = self._path(path, params)
         r = requests.request(method, f"{self.url}{path}", json=body, timeout=40,
                              headers={"apikey": key, "Authorization": f"Bearer {key}",
                                       "Content-Type": "application/json"})
@@ -138,14 +148,16 @@ class Supabase:
         return r.json() if r.content else None
 
     def tickets(self) -> list[dict]:
-        return self._call("GET", "/rest/v1/public_paryaj_tickets?select=*&order=ticket_day.desc&limit=200",
-                          self.anon) or []
+        return self._call("GET", "/rest/v1/public_paryaj_tickets", self.anon,
+                          params={"select": "*", "order": "ticket_day.desc",
+                                  "limit": 200}) or []
 
-    def get_public(self, path: str):
-        return self._call("GET", path, self.anon) or []
+    def get_public(self, path: str, params: dict | None = None):
+        return self._call("GET", path, self.anon, params=params) or []
 
     def rpc_public(self, fn: str, args: dict):
-        return self._call("POST", f"/rest/v1/rpc/{fn}", self.anon, args)
+        return self._call("POST", f"/rest/v1/rpc/{urllib.parse.quote(fn, safe='')}",
+                          self.anon, args)
 
     def _service(self):
         if not self.service:
@@ -153,9 +165,8 @@ class Supabase:
         return self.service
 
     def patch_match(self, match_id: str, body: dict):
-        import urllib.parse
-        q = urllib.parse.quote(match_id, safe="")
-        return self._call("PATCH", f"/rest/v1/matches?id=eq.{q}", self._service(), body)
+        return self._call("PATCH", "/rest/v1/matches", self._service(), body,
+                          params={"id": f"eq.{match_id}"})
 
     def upsert_free_match(self, body: dict):
         import requests
@@ -171,7 +182,8 @@ class Supabase:
         if not self.service:
             raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY absent : secret GitHub "
                                "WINALA_SUPABASE_SERVICE_ROLE_KEY à créer")
-        return self._call("POST", f"/rest/v1/rpc/{fn}", self.service, args)
+        return self._call("POST", f"/rest/v1/rpc/{urllib.parse.quote(fn, safe='')}",
+                          self.service, args)
 
 
 def free_results(leagues: set[str]) -> list[dict]:

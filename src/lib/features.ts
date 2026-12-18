@@ -10,3 +10,11 @@
  * Pour le rallumer : passer REFERRAL_ENABLED à true et déployer. C'est tout.
  */
 export const REFERRAL_ENABLED = false;
+
+/**
+ * Groupe WhatsApp des testeurs, lien donné par Maxime le 2026-12-17.
+ * Visible pendant la bêta seulement : au lancement, passer à null et le
+ * bouton disparaît partout. C'est le seul endroit où le lien vit.
+ */
+export const BETA_GROUP_URL: string | null =
+  "https://chat.whatsapp.com/Chg2DLIGPa0FOaQolZfAzs?s=cl&p=i&iam=2";

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, MessagesSquare } from "lucide-react";
 import { sb, useAuth } from "@/lib/backend";
 import { rememberPending, TRANZAK_CREATE_URL } from "@/lib/payments";
 import { packLine } from "@/lib/credits-core";
 import { ReferralCard } from "./referral";
+import { BETA_GROUP_URL } from "@/lib/features";
 
 interface Pack {
   id: string;
@@ -247,6 +248,26 @@ export function LiveRecharge() {
                 : "Choisis MonCash ou NatCash"}
       </button>
       {error && <p className="text-sm text-bad">{error}</p>}
+
+      {BETA_GROUP_URL && (
+        <section className="rounded-card border border-line bg-surface p-4">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <MessagesSquare size={18} className="text-accent-ink" aria-hidden="true" /> Groupe des testeurs
+          </h2>
+          <p className="mt-1 text-sm text-text-2">
+            Winala est en bêta. Rejoins le groupe WhatsApp des testeurs : ce qui marche, ce qui casse, ce que tu veux
+            voir changer, dis-le là. Les testeurs auront un cadeau au lancement.
+          </p>
+          <a
+            href={BETA_GROUP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-on-accent hover:bg-accent-press"
+          >
+            Rejoindre le groupe des testeurs
+          </a>
+        </section>
+      )}
 
       <ReferralCard />
 

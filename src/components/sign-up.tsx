@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Check, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
 import { BASE_PATH } from "@/lib/base-path";
 import { LIVE, sb, useAuth } from "@/lib/backend";
+import { isInstalledApp } from "@/lib/installed-app";
 
 type Mode = "login" | "signup" | "otp" | "forgot" | "update-password";
 
@@ -23,18 +24,31 @@ function GoogleIcon() {
 
 export function SignUp() {
   const { session } = useAuth();
-  const [mode, setMode] = useState<Mode>("signup");
+  const [chosenMode, setChosenMode] = useState<Mode | null>(null);
+  const setMode = (m: Mode) => setChosenMode(m);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offerLogin, setOfferLogin] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState<null | "signed-in" | "check-email" | "reset-sent" | "password-updated">(null);
   const id = useId();
 
   const redirect = typeof window !== "undefined" ? `${window.location.origin}${BASE_PATH}/app/` : undefined;
+
+  // Installed application: its storage is separate from the browser on some
+  // phones, so the first opening arrives signed out. Lead with sign-in (the
+  // account most likely exists already) and say plainly it is one time --
+  // the session persists in the installed copy afterwards.
+  const installed = useSyncExternalStore(
+    () => () => {},
+    isInstalledApp,
+    () => false,
+  );
+  const mode: Mode = chosenMode ?? (installed ? "login" : "signup");
 
   // Supabase sends the user back here after they click the password-reset link.
   useEffect(() => {
@@ -50,6 +64,7 @@ export function SignUp() {
 
   function clear() {
     setError(null);
+    setOfferLogin(false);
     setNotice(null);
   }
 
@@ -128,13 +143,22 @@ export function SignUp() {
       const { data, error: err } = await sb().auth.signUp({ email: mail, password, options: { emailRedirectTo: redirect } });
       setPending(null);
       if (err) {
+        if (/already registered|exists/i.test(err.message)) {
+          setOfferLogin(true);
+          return setError("Cet email a déjà un compte Winala.");
+        }
         return setError(
-          /already registered|exists/i.test(err.message)
-            ? "Un compte existe déjà avec cet email. Connecte-toi."
-            : /weak|password/i.test(err.message)
-              ? "Mot de passe trop simple. Mélange lettres et chiffres."
-              : "Inscription impossible pour l'instant.",
+          /weak|password/i.test(err.message)
+            ? "Mot de passe trop simple. Mélange lettres et chiffres."
+            : "Inscription impossible pour l'instant.",
         );
+      }
+      // With email confirmation on, Supabase answers an existing email with
+      // a user that has no identity instead of an error. Say it plainly and
+      // offer sign-in, rather than a confirmation email that never comes.
+      if (data.user && (data.user.identities?.length ?? 1) === 0) {
+        setOfferLogin(true);
+        return setError("Cet email a déjà un compte Winala.");
       }
       setDone(data.session ? "signed-in" : "check-email");
       return;
@@ -209,15 +233,49 @@ export function SignUp() {
   }
 
   const submitLabel: Record<Mode, string> = {
-    signup: "Créer mon compte",
-    login: "Se connecter",
+    signup: "Créer mon compte · 6 crédits offerts",
+    login: "Me connecter",
     otp: code ? "Valider le code" : "Recevoir un lien",
     forgot: "Envoyer le lien",
     "update-password": "Enregistrer le mot de passe",
   };
 
+  const heading: Record<Mode, [string, string]> = {
+    signup: ["Créer ton compte", "6 crédits pour commencer : 3 de bienvenue, plus tes 3 gratuits d'aujourd'hui. Ensuite 3 gratuits chaque jour."],
+    login: ["Bon retour", "Connecte-toi avec ton compte Winala. Tes crédits et tes analyses t'attendent."],
+    otp: ["Lien par email", "On t'envoie un lien ou un code, sans mot de passe."],
+    forgot: ["Mot de passe oublié", "On t'envoie un lien pour en choisir un nouveau."],
+    "update-password": ["Nouveau mot de passe", "Choisis le mot de passe de ton compte."],
+  };
+
   return (
     <div className="space-y-4">
+      <div>
+        <h1 className="font-display text-5xl leading-none">{heading[mode][0]}</h1>
+        <p className="mt-3 text-text-2">{heading[mode][1]}</p>
+      </div>
+      {(mode === "signup" || mode === "login") && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Créer un compte ou se connecter">
+          {([["signup", "Créer un compte"], ["login", "Se connecter"]] as const).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => { clear(); setMode(m); }}
+              className={`h-12 rounded-lg text-sm font-semibold ${mode === m ? "bg-accent text-on-accent" : "text-text-2 hover:text-text"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {installed && (mode === "login" || mode === "signup") && (
+        <p className="rounded-card border border-line bg-surface p-4 text-sm leading-snug text-text-2">
+          <strong className="text-text">Première ouverture de l&apos;application.</strong> Elle ne partage pas la connexion du
+          navigateur : connecte-toi une fois ici, avec le même compte, et tu resteras connecté ensuite.
+        </p>
+      )}
       {mode !== "update-password" && mode !== "forgot" && (
         <>
           <button
@@ -235,14 +293,12 @@ export function SignUp() {
         </>
       )}
 
-      {mode === "forgot" && <p className="text-sm text-text-2">Entre ton email : on t&apos;envoie un lien pour choisir un nouveau mot de passe.</p>}
-      {mode === "update-password" && <p className="text-sm text-text-2">Choisis un nouveau mot de passe pour ton compte.</p>}
 
       <form onSubmit={submit} noValidate className="space-y-3">
         {mode !== "update-password" && (
           <div>
             <label htmlFor={`${id}-e`} className="mb-1 block text-sm font-medium text-text-2">
-              Email
+              {mode === "signup" ? "Ton email" : "Email de ton compte"}
             </label>
             <input
               id={`${id}-e`}
@@ -259,7 +315,7 @@ export function SignUp() {
         {(mode === "login" || mode === "signup" || mode === "update-password") && (
           <div>
             <label htmlFor={`${id}-p`} className="mb-1 block text-sm font-medium text-text-2">
-              {mode === "update-password" ? "Nouveau mot de passe" : "Mot de passe"}
+              {mode === "update-password" ? "Nouveau mot de passe" : mode === "signup" ? "Choisis un mot de passe" : "Ton mot de passe"}
             </label>
             <div className="flex h-14 items-center rounded-xl border border-line bg-surface-2 focus-within:border-accent">
               <input
@@ -268,7 +324,7 @@ export function SignUp() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                placeholder="8 caractères minimum"
+                placeholder={mode === "login" ? "Celui de ton compte" : "8 caractères minimum"}
                 className="h-full min-w-0 flex-1 bg-transparent px-4 text-lg outline-none placeholder:text-text-3"
               />
               <button
@@ -299,7 +355,16 @@ export function SignUp() {
           </>
         )}
 
-        {error && <p className="text-sm text-bad">{error}</p>}
+        {error && (
+          <div className="space-y-2">
+            <p className="text-sm text-bad">{error}</p>
+            {offerLogin && (
+              <button type="button" onClick={() => { clear(); setPassword(""); setMode("login"); }} className="flex h-12 w-full items-center justify-center rounded-xl border border-accent font-semibold text-accent-ink">
+                Me connecter avec cet email
+              </button>
+            )}
+          </div>
+        )}
 
         <button
           type="submit"

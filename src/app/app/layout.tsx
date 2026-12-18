@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AppHeader, BottomNav, DemoBanner } from "@/components/app-chrome";
 import { PaymentReturn } from "@/components/payment-return";
 import { InstallApp } from "@/components/install-app";
+import { InstalledFirstLaunch } from "@/components/installed-first-launch";
 
 export const metadata: Metadata = {
   title: "Matchs",
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       <DemoBanner />
       <PaymentReturn />
       <InstallApp />
+      <InstalledFirstLaunch />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-3 pb-8">{children}</main>
       <BottomNav />
     </div>

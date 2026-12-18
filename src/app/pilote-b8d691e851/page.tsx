@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function OwnerPage() {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-6 pb-10">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)]">
       <OwnerSpace />
     </main>
   );

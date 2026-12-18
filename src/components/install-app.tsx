@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { EllipsisVertical, HousePlus, Share, X } from "lucide-react";
 import { LogoMark } from "./logo";
+import { isInstalledApp } from "@/lib/installed-app";
 
 /**
  * Install invite (Maxime, 2026-12-17): every time Winala is opened on the
@@ -26,11 +27,6 @@ interface InstallPromptEvent extends Event {
 
 const SESSION_KEY = "winala-install-invite-closed";
 
-function alreadyInstalled(): boolean {
-  if (window.matchMedia("(display-mode: standalone)").matches) return true;
-  if (window.matchMedia("(display-mode: fullscreen)").matches) return true;
-  return (navigator as { standalone?: boolean }).standalone === true;
-}
 
 /** Phones where installation goes through the browser's Share menu. */
 function shareMenuPhone(): boolean {
@@ -55,7 +51,7 @@ export function InstallApp() {
   }, [show]);
 
   useEffect(() => {
-    if (alreadyInstalled()) return;
+    if (isInstalledApp()) return;
     try {
       if (window.sessionStorage.getItem(SESSION_KEY)) return;
     } catch {

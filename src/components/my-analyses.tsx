@@ -73,7 +73,7 @@ function BetcodeSummary() {
   if (legs.length === 0) return null;
   const p = combinedProbability(legs);
   return (
-    <section className="sticky bottom-20 z-10 rounded-card border border-accent/50 bg-surface p-4 shadow-lg" aria-label="Mon betcode en cours">
+    <section className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 rounded-card border border-accent/50 bg-surface p-4 shadow-lg" aria-label="Mon betcode en cours">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <strong>{legs.length} sélection{legs.length > 1 ? "s" : ""}</strong>
         <span className="text-text-2">cote <strong className="text-text">{fmtOdds(totalOdds(legs))}</strong> · {probText(p)} · 1 fois sur {numFr(oneIn(p))}</span>

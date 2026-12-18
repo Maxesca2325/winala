@@ -5,7 +5,7 @@ import { BrandLink, HeaderCta } from "./header-cta";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/90 backdrop-blur-md supports-[backdrop-filter]:bg-bg/75">
+    <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-bg/75">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <BrandLink size={26} />
         <nav className="flex items-center gap-1 text-sm">

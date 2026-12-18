@@ -24,8 +24,12 @@ export function AppHeader() {
   const { credits: c, signedIn } = useBalance();
   const credits = c ?? 0;
   const offline = useOffline();
+  // viewport-fit=cover + translucent status bar: in the installed app the
+  // page runs under the phone's status bar, so the header itself must
+  // reserve that height or the logo/credits are cut off (Maxime's iPhone,
+  // 2026-12-17). On the web the inset is 0, nothing changes.
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
         <Link href="/app" aria-label="Matchs" className="rounded-md">
           <LogoMark size={28} />

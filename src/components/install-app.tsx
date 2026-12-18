@@ -52,7 +52,12 @@ export function InstallApp() {
       /* private mode: the invite still shows, closing just won't stick */
     }
     setShareMenu(shareMenuPhone());
-    setShow(true);
+    // Some browsers can say the app is already installed even in a web
+    // tab; when they can, believe them and stay quiet.
+    const related = (navigator as { getInstalledRelatedApps?: () => Promise<unknown[]> }).getInstalledRelatedApps;
+    if (related) {
+      related.call(navigator).then((apps) => { if (!apps.length) setShow(true); }).catch(() => setShow(true));
+    } else setShow(true);
 
     const kept = (window as { __winalaInstallPrompt?: InstallPromptEvent }).__winalaInstallPrompt;
     if (kept) setNativePrompt(kept);

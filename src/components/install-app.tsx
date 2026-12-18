@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { EllipsisVertical, HousePlus, Share, X } from "lucide-react";
 import { LogoMark } from "./logo";
 import { isInstalledApp } from "@/lib/installed-app";
+import { markInstallInviteDone } from "@/lib/notifications";
 
 /**
  * Install invite (Maxime, 2026-12-17): every time Winala is opened on the
@@ -51,9 +52,9 @@ export function InstallApp() {
   }, [show]);
 
   useEffect(() => {
-    if (isInstalledApp()) return;
+    if (isInstalledApp()) return markInstallInviteDone();
     try {
-      if (window.sessionStorage.getItem(SESSION_KEY)) return;
+      if (window.sessionStorage.getItem(SESSION_KEY)) return markInstallInviteDone();
     } catch {
       /* private mode: the invite still shows, closing just won't stick */
     }
@@ -62,7 +63,7 @@ export function InstallApp() {
     // tab; when they can, believe them and stay quiet.
     const related = (navigator as { getInstalledRelatedApps?: () => Promise<unknown[]> }).getInstalledRelatedApps;
     if (related) {
-      related.call(navigator).then((apps) => { if (!apps.length) setShow(true); }).catch(() => setShow(true));
+      related.call(navigator).then((apps) => { if (!apps.length) setShow(true); else markInstallInviteDone(); }).catch(() => setShow(true));
     } else setShow(true);
 
     const kept = (window as { __winalaInstallPrompt?: InstallPromptEvent }).__winalaInstallPrompt;
@@ -74,6 +75,7 @@ export function InstallApp() {
     const onInstalled = () => {
       setShow(false);
       setNativePrompt(null);
+      markInstallInviteDone();
     };
     window.addEventListener("winala-install-ready", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
@@ -87,6 +89,7 @@ export function InstallApp() {
 
   function close() {
     setShow(false);
+    markInstallInviteDone();
     try {
       window.sessionStorage.setItem(SESSION_KEY, "1");
     } catch {

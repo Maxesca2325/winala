@@ -8,6 +8,7 @@ import { rememberPending, TRANZAK_CREATE_URL } from "@/lib/payments";
 import { packLine } from "@/lib/credits-core";
 import { ReferralCard } from "./referral";
 import { BETA_GROUP_URL } from "@/lib/features";
+import { markBetaGroupJoined } from "@/lib/notifications";
 
 interface Pack {
   id: string;
@@ -262,6 +263,7 @@ export function LiveRecharge() {
             href={BETA_GROUP_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={markBetaGroupJoined}
             className="mt-3 flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-on-accent hover:bg-accent-press"
           >
             Rejoindre le groupe des testeurs

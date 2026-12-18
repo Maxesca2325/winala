@@ -1,5 +1,8 @@
+"use client";
+
 import { MessagesSquare } from "lucide-react";
 import { BETA_GROUP_URL } from "@/lib/features";
+import { markBetaGroupJoined } from "@/lib/notifications";
 
 /**
  * Compact testers-group strip for the Matchs screen (Maxime, 2026-12-17:
@@ -14,6 +17,7 @@ export function BetaGroupStrip() {
       href={BETA_GROUP_URL}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={markBetaGroupJoined}
       className="mb-3 flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5"
     >
       <MessagesSquare size={18} className="shrink-0 text-accent-ink" aria-hidden="true" />

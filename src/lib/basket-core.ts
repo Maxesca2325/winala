@@ -21,8 +21,11 @@ export interface BasketLeg {
   probability: number;
 }
 
-/** Same cap as the betcode service (betcode-service/api/betcode.js). */
-export const MAX_LEGS = 8;
+/**
+ * Same cap as the betcode service (betcode-service/api/betcode.js): 10,
+ * proven on the Paryaj Lakay share endpoint on 2026-12-17 (step 8).
+ */
+export const MAX_LEGS = 10;
 
 export function isLeg(v: unknown): v is BasketLeg {
   if (typeof v !== "object" || v === null) return false;

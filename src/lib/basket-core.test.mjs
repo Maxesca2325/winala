@@ -37,7 +37,8 @@ test("une sélection par match : la deuxième remplace la première", () => {
   assert.equal(b.legs[0].label, "Match nul");
 });
 
-test("max 8 : le 9e match est refusé, remplacer reste possible", () => {
+test("max 10 (prouvé chez Paryaj Lakay) : le 11e match est refusé, remplacer reste possible", () => {
+  assert.equal(MAX_LEGS, 10);
   let legs = [];
   for (let n = 1; n <= MAX_LEGS; n++) legs = addLeg(legs, leg(n), NOW).legs;
   const full = addLeg(legs, leg(99), NOW);

@@ -12,14 +12,19 @@
 // or odds moved > 3%, then call the site's own SHARE endpoint
 // (betting/get-my-code). NO BET IS PLACED, the placement endpoint is never
 // called, no Paryaj account. The code is read back and must match exactly.
-// A single selection works (proven: Multiple with one leg).
+// A single selection works (proven: Multiple with one leg). Ten legs
+// proven 2026-12-17 (step 8): share code 815814, 10 future matches, one
+// selection each (1X2/double chance, total odds 30.243), read back with
+// exactly the 10 selection ids sent. That proves the SHARE endpoint only:
+// placement rules (payout cap, combinability) stay Paryaj Lakay's, untested
+// here because no bet is ever placed.
 const EVENTS = "https://hg-event-api-prod.sporty-tech.net/api/";
 const BETTING = "https://hg-betting-api-prod.sporty-tech.net/api/";
 const SUPABASE_URL = "https://mbufjulnnzggxosvhtvf.supabase.co";
 const SUPABASE_PUBLISHABLE = "sb_publishable_NDKEQPiuAw4FgNgbNrvLEQ_PGwRVdom"; // public, browser-safe
 const ALLOWED_ORIGINS = ["https://maxesca2325.github.io"];
 const MAX_DRIFT = 0.03;
-const MAX_LEGS = 8;
+const MAX_LEGS = 10;
 
 const H = {
   Origin: "https://paryajlakay.com",
@@ -56,7 +61,7 @@ function checkLeg(leg, event, now) {
   return { leg: { ...leg, odds: item.odds } };
 }
 
-export { checkLeg, MAX_DRIFT };
+export { checkLeg, MAX_DRIFT, MAX_LEGS };
 
 export default async function handler(req, res) {
   const origin = req.headers.origin || "";

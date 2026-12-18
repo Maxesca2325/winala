@@ -147,6 +147,18 @@ export function odds(x: number) {
   return x.toFixed(2).replace(".", ",");
 }
 
+/** "35 %", "4,2 %", "0,35 %" — small probabilities stay readable, not "0 %". */
+export function probText(p: number) {
+  if (p >= 0.1) return pct(p);
+  const digits = p >= 0.01 ? 1 : 2;
+  return `${(p * 100).toFixed(digits).replace(".", ",")} %`;
+}
+
+/** French decimal comma for a plain number ("2,9"). */
+export function numFr(x: number) {
+  return String(x).replace(".", ",");
+}
+
 /** Strict validation of the model JSON before it is stored or shown. */
 export function parseModelOutput(input: unknown): ModelOutput {
   const fail = (why: string): never => {

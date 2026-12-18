@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useOffline } from "next/offline";
-import { ChartNoAxesColumn, Coins, ListOrdered, Plus, Ticket, WifiOff } from "lucide-react";
+import { ChartNoAxesColumn, Coins, Layers, ListOrdered, Plus, Ticket, WifiOff } from "lucide-react";
 import { LogoMark } from "./logo";
 import { useBasket } from "@/lib/basket";
 import { useWallet } from "@/lib/demo-wallet";
@@ -77,9 +77,12 @@ export function DemoBanner() {
   );
 }
 
+// Five tabs (step 8): the combos are a paid product, they get their own door.
+// "Ticket" instead of "Mon ticket" so five labels stay on one line on a phone.
 const tabs = [
   { href: "/app", label: "Matchs", icon: ListOrdered, badge: false, match: (p: string) => p === "/app" || p.startsWith("/app/match") },
-  { href: "/app/ticket", label: "Mon ticket", icon: Ticket, badge: true, match: (p: string) => p.startsWith("/app/ticket") },
+  { href: "/app/combos", label: "Combos", icon: Layers, badge: false, match: (p: string) => p.startsWith("/app/combos") },
+  { href: "/app/ticket", label: "Ticket", icon: Ticket, badge: true, match: (p: string) => p.startsWith("/app/ticket") },
   { href: "/tracker", label: "Historique", icon: ChartNoAxesColumn, badge: false, match: (p: string) => p.startsWith("/tracker") },
   { href: "/app/credits", label: "Crédits", icon: Coins, badge: false, match: (p: string) => p.startsWith("/app/credits") },
 ];
@@ -92,7 +95,7 @@ export function BottomNav() {
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
     >
-      <ul className="mx-auto grid max-w-2xl grid-cols-4">
+      <ul className="mx-auto grid max-w-2xl grid-cols-5">
         {tabs.map((t) => {
           const active = t.match(path);
           const Icon = t.icon;
@@ -102,7 +105,7 @@ export function BottomNav() {
                 href={t.href}
                 aria-current={active ? "page" : undefined}
                 aria-label={t.badge && count > 0 ? `${t.label}, ${count} sélection${count > 1 ? "s" : ""}` : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[0.72rem] font-semibold ${
+                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[0.68rem] font-semibold whitespace-nowrap ${
                   active ? "text-accent-ink" : "text-text-2 hover:text-text"
                 }`}
               >

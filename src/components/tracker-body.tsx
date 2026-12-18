@@ -116,17 +116,6 @@ export function TrackerBody() {
         </div>
       ) : (
         <>
-          {played.length > 0 && (
-            <section className="mt-8">
-              <h2 className="mb-3 text-sm font-semibold text-text-2">Résultats</h2>
-              <div className="space-y-3">
-                {played.map((g) => (
-                  <PlayedCard key={g.match_id} g={g} />
-                ))}
-              </div>
-            </section>
-          )}
-
           {sealed.length > 0 && (
             <section className="mt-8">
               <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-text-2">
@@ -143,6 +132,17 @@ export function TrackerBody() {
               {sealed.length > SEALED_SHOWN && (
                 <p className="mt-3 text-center text-sm text-text-3">+ {sealed.length - SEALED_SHOWN} autres matchs scellés à venir</p>
               )}
+            </section>
+          )}
+
+          {played.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 text-sm font-semibold text-text-2">Résultats</h2>
+              <div className="space-y-3">
+                {played.map((g) => (
+                  <PlayedCard key={g.match_id} g={g} />
+                ))}
+              </div>
             </section>
           )}
         </>

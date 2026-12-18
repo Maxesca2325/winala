@@ -150,25 +150,46 @@ export function OwnerSpace() {
         <Card title="Paiements en cours ou bloqués">
           <p className="mb-2 text-xs text-text-3">
             Confirme à la main seulement si tu as vu l&apos;argent arriver. Même chemin que le webhook : jamais un second crédit.
+            Refuser ferme le paiement pour de bon, sans aucun crédit : à faire seulement si l&apos;argent n&apos;est pas arrivé.
           </p>
           <ul className="divide-y divide-line">
             {data.pending_payments.map((t) => (
-              <li key={t.reference} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0">
+              <li key={t.reference} className="space-y-2 py-2.5 text-sm">
+                <span className="block min-w-0">
                   <span className="font-semibold">{Number(t.amount)} HTG · +{t.credits_added} crédits</span>
                   <span className="block truncate text-xs text-text-3">{t.reference} · {t.provider} · {t.email} · {when(t.created_at)}</span>
                 </span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(`Confirmer ${t.reference} (${Number(t.amount)} HTG) ? Seulement si l'argent est arrivé.`))
-                      act(() => sb().rpc("winala_owner_confirm", { p_reference: t.reference }), () => `${t.reference} confirmé, crédits livrés.`);
-                  }}
-                  className="h-10 shrink-0 rounded-xl border border-line px-3 font-semibold hover:bg-surface-2 disabled:opacity-50"
-                >
-                  Confirmer
-                </button>
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm(`Confirmer ${t.reference} (${Number(t.amount)} HTG) ? Seulement si l'argent est arrivé.`))
+                        act(() => sb().rpc("winala_owner_confirm", { p_reference: t.reference }), () => `${t.reference} confirmé, crédits livrés.`);
+                    }}
+                    className="h-10 flex-1 rounded-xl border border-line px-3 font-semibold hover:bg-surface-2 disabled:opacity-50"
+                  >
+                    Confirmer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Refuser ${t.reference} (${Number(t.amount)} HTG, +${t.credits_added} crédits) ? Le paiement sera fermé pour de bon, aucun crédit ne sera livré. À faire seulement si l'argent n'est pas arrivé.`,
+                        )
+                      )
+                        act(
+                          () => sb().rpc("winala_owner_refuse", { p_reference: t.reference }),
+                          () => `${t.reference} refusé et fermé. Aucun crédit livré.`,
+                        );
+                    }}
+                    className="h-10 flex-1 rounded-xl border border-bad/50 px-3 font-semibold text-bad hover:bg-surface-2 disabled:opacity-50"
+                  >
+                    Refuser
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

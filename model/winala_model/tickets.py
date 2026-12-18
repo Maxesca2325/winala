@@ -153,14 +153,19 @@ def make_tickets(pool: list[dict]) -> dict:
             "message": None if tickets else "Pas de ticket aujourd'hui : rien ne passe les règles."}
 
 
-def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023) -> dict:
+def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
+            params: dict | None = None) -> dict:
     """Fit the existing model per league on free history, anchor on Paryaj odds."""
     import pandas as pd
 
     from . import data, dixon_coles
     from .blend import anchored_matrix, devig
+    from .learning import apply_params, clean_params
     from .markets import markets_from_matrix
     from .team_matching import DIVISIONS, match_matches
+    learned = clean_params(params) if params else None
+    xi = learned["xi"] if learned else XI
+    blend = learned["blend"] if learned else BLEND
 
     leagues = sorted({m["winala_league_id"] for m in paryaj["matches"]})
     history, known, provenance = {}, {}, {}
@@ -175,7 +180,7 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023)
         rows = [m for m in accepted if m["winala_league_id"] == lg]
         if not rows:
             continue
-        fit = dixon_coles.fit(history[lg], pd.Timestamp(now), xi=XI)
+        fit = dixon_coles.fit(history[lg], pd.Timestamp(now), xi=xi)
         provenance[lg]["fit_matches"] = fit.n_matches
         for m in rows:
             kickoff = datetime.fromisoformat(m["kickoff_utc"])
@@ -190,8 +195,8 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023)
             if "goals:under_2.5" in sel and "goals:over_2.5" in sel:
                 v = devig([sel["goals:under_2.5"]["odds"], sel["goals:over_2.5"]["odds"]])
                 over = float(v[1]) if v is not None else None
-            mat = anchored_matrix(lam, mu, fit.rho, m1, over, BLEND if m1 is not None else 0.0)
-            best = best_selection(m, markets_from_matrix(mat))
+            mat = anchored_matrix(lam, mu, fit.rho, m1, over, blend if m1 is not None else 0.0)
+            best = best_selection(m, apply_params(markets_from_matrix(mat), lg, learned))
             if best:
                 pool.append(best)
     return {

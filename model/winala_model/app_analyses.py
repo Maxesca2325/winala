@@ -102,14 +102,18 @@ def analysis_payload(match: dict, mk: dict) -> dict:
             "output": out}
 
 
-def analyse_matches(read: dict, now: datetime, first_year: int = 2023) -> dict:
+def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
+                    params: dict | None = None) -> dict:
     """Every matched upcoming match (the reader's horizon), not a ticket pool."""
     import pandas as pd
     from . import data, dixon_coles
     from .blend import anchored_matrix, devig
     from .markets import markets_from_matrix
     from .team_matching import DIVISIONS, match_matches
-    from .tickets import BLEND, XI
+    from .learning import apply_params, clean_params
+    learned = clean_params(params) if params else None
+    xi = learned["xi"] if learned else 0.0019
+    blend = learned["blend"] if learned else 0.7
     leagues = sorted({m["winala_league_id"] for m in read["matches"]})
     history, known = {}, {}
     for lg in leagues:
@@ -122,7 +126,7 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023) -> dict:
                 and datetime.fromisoformat(m["kickoff_utc"]) > now]
         if not rows:
             continue
-        fit = dixon_coles.fit(history[lg], pd.Timestamp(now), xi=XI)
+        fit = dixon_coles.fit(history[lg], pd.Timestamp(now), xi=xi)
         for m in rows:
             sel = {s["key"]: s for s in m["selections"]}
             lam, mu = fit.rates(m["winala_home"], m["winala_away"])
@@ -132,8 +136,8 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023) -> dict:
             if "goals:under_2.5" in sel and "goals:over_2.5" in sel:
                 v = devig([sel["goals:under_2.5"]["odds"], sel["goals:over_2.5"]["odds"]])
                 over = float(v[1]) if v is not None else None
-            mat = anchored_matrix(lam, mu, fit.rho, m1, over, BLEND if m1 is not None else 0.0)
-            payloads.append(analysis_payload(m, markets_from_matrix(mat)))
+            mat = anchored_matrix(lam, mu, fit.rho, m1, over, blend if m1 is not None else 0.0)
+            payloads.append(analysis_payload(m, apply_params(markets_from_matrix(mat), lg, learned)))
     payloads.sort(key=lambda p: p["match"]["kickoff_time"])
     return {"payloads": payloads, "rejected": rejected, "known": known}
 
@@ -282,10 +286,10 @@ def settle_open_matches(db, now: datetime, dry_run: bool = False,
 
 
 def publish(db, read: dict, now: datetime, dry_run: bool = False,
-            plan: dict | None = None) -> dict:
+            plan: dict | None = None, params: dict | None = None) -> dict:
     """Settle/refund first (unless the caller already did, before the
     Paryaj read), then record analyses and free matches. Loud."""
-    analysed = analyse_matches(read, now)
+    analysed = analyse_matches(read, now, params=params)
     payloads, known = analysed["payloads"], analysed["known"]
     if plan is None:
         plan = settle_open_matches(db, now, dry_run=dry_run, known=known)

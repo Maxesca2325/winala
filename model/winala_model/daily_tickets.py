@@ -184,6 +184,20 @@ class Supabase:
         if r.status_code >= 400:
             raise RuntimeError(f"Supabase daily_free_match -> {r.status_code} {r.text[:300]}")
 
+    def write_service(self, method: str, path: str, body: dict,
+                      prefer: str | None = None):
+        import requests
+        headers = {"apikey": self._service(),
+                   "Authorization": f"Bearer {self._service()}",
+                   "Content-Type": "application/json"}
+        if prefer:
+            headers["Prefer"] = prefer
+        r = requests.request(method, f"{self.url}{path}", json=body,
+                             timeout=40, headers=headers)
+        if r.status_code >= 400:
+            raise RuntimeError(f"Supabase {method} {path} -> {r.status_code} {r.text[:300]}")
+        return r.json() if r.content else None
+
     def rpc(self, fn: str, args: dict):
         if not self.service:
             raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY absent : secret GitHub "
@@ -259,10 +273,15 @@ def main(argv: list[str] | None = None) -> int:
               "aucun contournement.", file=sys.stderr)
         return 3
     print(f"Paryaj Lakay : {len(read['matches'])} matchs couverts lus")
+    # Step 9: learned parameters (weekly, guardrailed, never raises --
+    # any learning failure keeps the previous parameters and this run goes on).
+    from . import learning
+    params = learning.load_or_learn(db, now, dry_run=args.dry_run)
     # 7A first, the product: recorded analyses in the app (the person
     # chooses their match). Tickets below stay as they were, undecided.
     try:
-        app_analyses.publish(db, read, now, dry_run=args.dry_run, plan=settled_plan)
+        app_analyses.publish(db, read, now, dry_run=args.dry_run, plan=settled_plan,
+                             params=params)
     except paryaj.ParyajError:
         raise
     except Exception as e:
@@ -271,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     if not todo:
         print(f"{day} : tickets du jour déjà scellés (idempotent)")
         return 0
-    analysis = factory.analyse(read, now, args.window_days)
+    analysis = factory.analyse(read, now, args.window_days, params=params)
     print(f"modèle : {analysis['matches_matched']} appariés, "
           f"{analysis['matches_with_eligible_selection']} sélections éligibles")
     for m in analysis.get("no_ticket") or []:

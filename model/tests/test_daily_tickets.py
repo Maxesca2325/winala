@@ -125,3 +125,19 @@ class LegsAllOnDay(unittest.TestCase):
         self.assertTrue(legs_all_on_day([today], "2026-12-18"))
         self.assertFalse(legs_all_on_day([today, tomorrow], "2026-12-18"))
         self.assertFalse(legs_all_on_day([], "2026-12-18"))
+
+
+class SettleOnlyHourly(unittest.TestCase):
+    def test_settle_only_never_reads_paryaj_or_publishes(self):
+        from winala_model import daily_tickets as dt
+        fake_db = mock.Mock()
+        fake_db.tickets.return_value = []
+        with mock.patch.object(dt, "Supabase", return_value=fake_db), \
+             mock.patch.object(app_analyses, "settle_open_matches",
+                               return_value={"finished": [], "postponed": [],
+                                             "waiting": []}) as settle, \
+             mock.patch.object(app_analyses, "publish",
+                               side_effect=AssertionError("publish en horaire")):
+            self.assertEqual(dt.main(["--settle-only"]), 0)
+        settle.assert_called_once()
+        fake_db.rpc.assert_not_called()

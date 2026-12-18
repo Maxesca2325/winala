@@ -31,7 +31,14 @@ Environment only, never a value in code:
 The old SportScore pipeline (predict.py/settle.py) is untouched; this is
 the new tickets path only. No bet is ever placed, no Paryaj account.
 
-    python -m winala_model.daily_tickets [--dry-run]
+    python -m winala_model.daily_tickets [--dry-run] [--settle-only]
+
+--settle-only (hourly tracker, Maxime 2026-12-18): steps 1 and 1b only.
+No Paryaj read, no analysis upsert, no free-match churn during the day,
+no ticket, no betcode. The full pipeline stays twice a day. Settlement
+is idempotent: only open rows, settled once in the database. Note the
+free results source itself may publish a score hours after full time,
+so hourly means "as soon as the source has it", never an invented score.
 """
 from __future__ import annotations
 
@@ -236,6 +243,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Pipeline quotidien tickets Paryaj Lakay")
     ap.add_argument("--dry-run", action="store_true", help="aucune écriture Supabase, aucun betcode")
     ap.add_argument("--window-days", type=float, default=4.0)
+    ap.add_argument("--settle-only", action="store_true",
+                    help="règlement seulement (horaire) : aucun Paryaj, "
+                         "aucune analyse, aucun ticket, aucun betcode")
     args = ap.parse_args(argv)
     now = datetime.now(UTC)
     day = now.astimezone(HAITI).date().isoformat()
@@ -270,6 +280,11 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as e:
         print(f"ÉCHEC RÈGLEMENT HISTORIQUE : {e}", file=sys.stderr)
         return 4
+
+    if args.settle_only:
+        print("RÈGLEMENT SEUL (horaire) : terminé, aucun Paryaj lu, "
+              "aucune analyse ni ticket touchés")
+        return 0
 
     # 2. Today's tickets, only the targets still missing.
     todo = missing_targets(existing, day)

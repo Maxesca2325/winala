@@ -119,6 +119,7 @@ export function TicketView() {
             </p>
           </section>
 
+          {LIVE && <Link href="/app/analyses" className="flex h-12 items-center justify-center rounded-xl border border-line font-semibold text-text-2 hover:text-text">Ajouter depuis Mes analyses</Link>}
           <BetcodeBlock legs={legs} />
         </>
       )}

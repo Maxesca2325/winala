@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
+import { BottomNav } from "@/components/app-chrome";
 
 export const metadata: Metadata = {
   title: "Jeu responsable",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <>
+    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <SiteHeader />
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-10 text-[1.05rem] leading-relaxed text-text-2">
         <h1 className="font-display text-5xl leading-none text-text">Jeu responsable</h1>
@@ -28,6 +29,7 @@ export default function Page() {
         </p>
       </main>
       <SiteFooter />
-    </>
+      <BottomNav />
+    </div>
   );
 }

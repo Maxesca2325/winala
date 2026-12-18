@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
+import { BottomNav } from "@/components/app-chrome";
 import { TrackerBody } from "@/components/tracker-body";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function TrackerPage() {
   return (
-    <>
+    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 md:py-12">
         <h1 className="font-display text-5xl leading-none">Historique public</h1>
@@ -42,6 +43,7 @@ export default function TrackerPage() {
         </section>
       </main>
       <SiteFooter />
-    </>
+      <BottomNav />
+    </div>
   );
 }

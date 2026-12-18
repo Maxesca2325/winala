@@ -14,7 +14,7 @@ import { errorText, haitiDay, haitiTime, LIVE, sb, teamFromName, useAuth, type A
 
 function Back() {
   return (
-    <Link href="/app" className="-ml-1 inline-flex items-center gap-1 rounded-md py-1 text-sm font-semibold text-text-2 hover:text-text">
+    <Link href="/app" className="-ml-1 inline-flex items-center gap-1 rounded-md py-2.5 pr-3 text-sm font-semibold text-text-2 hover:text-text">
       <ChevronLeft size={18} aria-hidden="true" /> Matchs
     </Link>
   );

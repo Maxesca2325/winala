@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, ChevronRight, History, LockOpen, Ticket } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, History, LockOpen, Ticket } from "lucide-react";
 import { Crest } from "./analysis";
 import { LIVE, haitiDay, haitiTime, sb, teamFromName, useAuth, type Analysis } from "@/lib/backend";
 import { combinedProbability, oneIn, totalOdds, useBasket } from "@/lib/basket";
@@ -104,9 +104,14 @@ export function MyAnalyses() {
   }, [ready, session]);
 
   const head = (
+    <>
+    <Link href="/app" className="-ml-1 inline-flex items-center gap-1 rounded-md py-2.5 pr-3 text-sm font-semibold text-text-2 hover:text-text">
+      <ChevronLeft size={18} aria-hidden="true" /> Matchs
+    </Link>
     <h1 className="flex items-center gap-2 px-1 pt-1 text-lg font-semibold">
       <History size={20} className="text-text-2" aria-hidden="true" /> Mes analyses
     </h1>
+    </>
   );
 
   if (!LIVE) return <div className="space-y-3">{head}<p className="rounded-card border border-line bg-surface p-5 text-sm text-text-2">En mode démo, aucune analyse réelle n&apos;est enregistrée.</p></div>;

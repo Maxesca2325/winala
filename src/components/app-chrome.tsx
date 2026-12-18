@@ -34,7 +34,7 @@ export function AppHeader() {
         {!signedIn ? (
           <Link
             href="/connexion"
-            className="flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-press"
+            className="flex h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-press"
           >
             Connexion
           </Link>
@@ -42,7 +42,7 @@ export function AppHeader() {
         <>
         <Link
           href="/app/credits"
-          className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface pl-2.5 pr-3 text-sm font-semibold"
+          className="flex h-11 items-center gap-1.5 rounded-full border border-line bg-surface pl-2.5 pr-3 text-sm font-semibold"
           aria-label={`Solde : ${credits} crédit${credits > 1 ? "s" : ""}`}
         >
           <Coins size={16} className="text-accent-ink" aria-hidden="true" />
@@ -51,7 +51,7 @@ export function AppHeader() {
         </Link>
         <Link
           href="/app/credits"
-          className="flex h-9 items-center gap-1 rounded-full bg-accent px-3 text-sm font-semibold text-on-accent hover:bg-accent-press"
+          className="flex h-11 items-center gap-1 rounded-full bg-accent px-3 text-sm font-semibold text-on-accent hover:bg-accent-press"
         >
           <Plus size={16} aria-hidden="true" />
           Recharger

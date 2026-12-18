@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Share, X } from "lucide-react";
+import { EllipsisVertical, HousePlus, Share, X } from "lucide-react";
 import { LogoMark } from "./logo";
 
 /**
@@ -11,11 +11,12 @@ import { LogoMark } from "./logo";
  * at the next opening. It never shows when the app already runs installed
  * (standalone display, or the home-screen flag some phones set).
  *
- * Where the browser offers a native install prompt, the button triggers
- * that prompt. Where it does not (the browser decides when to offer it,
- * and some phones never do), short honest instructions instead of a button
- * that would do nothing. Platform-neutral wording: the browser, the
- * installed application, never a brand name.
+ * Presented as a notification sliding down from the top of the screen,
+ * with one visible "Installer" button (Maxime, 2026-12-17 evening). Where
+ * the browser offers a native install prompt, that button installs in one
+ * tap. Where the system forbids direct installation, the same button opens
+ * the short visual steps -- never a fake promise. Platform-neutral wording:
+ * the browser, the installed application, never a brand name.
  */
 
 interface InstallPromptEvent extends Event {
@@ -43,6 +44,15 @@ export function InstallApp() {
   const [show, setShow] = useState(false);
   const [shareMenu, setShareMenu] = useState(false);
   const [nativePrompt, setNativePrompt] = useState<InstallPromptEvent | null>(null);
+  const [entered, setEntered] = useState(false);
+  const [steps, setSteps] = useState(false);
+
+  // Slide down like a notification, once it is on screen.
+  useEffect(() => {
+    if (!show) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setEntered(true)));
+    return () => cancelAnimationFrame(id);
+  }, [show]);
 
   useEffect(() => {
     if (alreadyInstalled()) return;
@@ -89,7 +99,7 @@ export function InstallApp() {
   }
 
   async function install() {
-    if (!nativePrompt) return;
+    if (!nativePrompt) return setSteps((v) => !v);
     const event = nativePrompt;
     setNativePrompt(null); // a prompt event is single-use
     try {
@@ -103,54 +113,72 @@ export function InstallApp() {
     }
   }
 
+  const step = (n: number, icon: React.ReactNode, text: React.ReactNode) => (
+    <li className="flex items-center gap-3 py-1.5">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-on-accent">{n}</span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-text">{icon}</span>
+      <span className="text-sm leading-snug text-text-2">{text}</span>
+    </li>
+  );
+
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-3">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
       <section
+        role="alert"
         aria-label="Installer Winala"
-        className="relative flex items-start gap-3 rounded-card border border-line bg-surface p-4 pr-11"
+        className={`pointer-events-auto relative mx-auto w-full max-w-md rounded-[1.4rem] border border-line bg-surface/95 p-3.5 shadow-2xl shadow-black/40 backdrop-blur-xl transition-all duration-500 ease-out ${
+          entered ? "translate-y-0 opacity-100" : "-translate-y-[130%] opacity-0"
+        }`}
       >
-        <LogoMark size={36} />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Installe Winala sur ton téléphone</h2>
-          {nativePrompt ? (
-            <>
-              <p className="mt-0.5 text-sm text-text-2">
-                Une vraie application sur ton écran d&apos;accueil, sans passer par le navigateur à chaque fois.
-              </p>
-              <button
-                type="button"
-                onClick={install}
-                className="mt-3 flex h-11 items-center justify-center rounded-xl bg-accent px-5 font-semibold text-on-accent hover:bg-accent-press"
-              >
-                Installer l&apos;application
-              </button>
-            </>
-          ) : shareMenu ? (
-            <p className="mt-0.5 text-sm leading-relaxed text-text-2">
-              Touche{" "}
-              <span className="inline-flex translate-y-0.5 items-center gap-1 font-semibold text-text">
-                <Share size={14} aria-hidden="true" /> Partager
-              </span>{" "}
-              dans le navigateur, puis <strong className="text-text">Sur l&apos;écran d&apos;accueil</strong>. Winala
-              s&apos;ouvrira ensuite comme une application.
+        <div className="flex items-center gap-3">
+          <LogoMark size={42} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline justify-between gap-2 text-[0.68rem] font-semibold tracking-wide text-text-3 uppercase">
+              Winala <span className="font-normal normal-case">maintenant</span>
             </p>
-          ) : (
-            <p className="mt-0.5 text-sm leading-relaxed text-text-2">
-              Ouvre le menu du navigateur, puis{" "}
-              <strong className="text-text">Installer l&apos;application</strong> ou{" "}
-              <strong className="text-text">Ajouter à l&apos;écran d&apos;accueil</strong>. Winala s&apos;ouvrira ensuite
-              comme une application.
-            </p>
-          )}
+            <h2 className="leading-tight font-semibold">Installe Winala sur ton téléphone</h2>
+            <p className="text-[0.82rem] leading-snug text-text-2">Une vraie application sur ton écran d&apos;accueil.</p>
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Fermer pour cette fois"
+            className="grid size-8 shrink-0 place-items-center self-start rounded-full bg-surface-2 text-text-2 hover:text-text"
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
         </div>
+
         <button
           type="button"
-          onClick={close}
-          aria-label="Fermer pour cette fois"
-          className="absolute top-2 right-2 grid size-9 place-items-center rounded-full text-text-2 hover:bg-surface-2 hover:text-text"
+          onClick={install}
+          aria-expanded={nativePrompt ? undefined : steps}
+          className="mt-3 flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-bold text-on-accent hover:bg-accent-press"
         >
-          <X size={17} aria-hidden="true" />
+          Installer
         </button>
+
+        {steps && !nativePrompt && (
+          <div className="pt-2">
+            <ol>
+              {shareMenu ? (
+                <>
+                  {step(1, <Share size={17} aria-hidden="true" />, <>Touche <strong className="text-text">Partager</strong> dans le navigateur, en bas de l&apos;écran.</>)}
+                  {step(2, <HousePlus size={17} aria-hidden="true" />, <>Choisis <strong className="text-text">Sur l&apos;écran d&apos;accueil</strong>, puis <strong className="text-text">Ajouter</strong>.</>)}
+                </>
+              ) : (
+                <>
+                  {step(1, <EllipsisVertical size={17} aria-hidden="true" />, <>Ouvre le <strong className="text-text">menu du navigateur</strong>.</>)}
+                  {step(2, <HousePlus size={17} aria-hidden="true" />, <>Choisis <strong className="text-text">Installer l&apos;application</strong> ou <strong className="text-text">Ajouter à l&apos;écran d&apos;accueil</strong>.</>)}
+                </>
+              )}
+            </ol>
+            <p className="pt-1 text-xs text-text-3">
+              Sur ce téléphone, le navigateur ne laisse aucun site installer tout seul : ces deux touches sont le vrai chemin, et
+              Winala s&apos;ouvrira ensuite comme une application.
+            </p>
+          </div>
+        )}
       </section>
     </div>
   );

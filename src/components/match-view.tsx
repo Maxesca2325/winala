@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Gift, LoaderCircle, RotateCcw, TrendingUp } from "lucide-react";
+import { ChevronLeft, Gift, LoaderCircle, RotateCcw, Ticket, TrendingUp } from "lucide-react";
 import { AnalysisView, Crest, LockedPreview } from "./analysis";
 import { MatchHeader } from "./match-header";
 import { MatchAnalysis } from "./match-analysis";
@@ -129,6 +129,11 @@ function LiveMatch({ id, lot }: { id: string; lot: string[] }) {
             <p className="flex items-center gap-2 rounded-lg bg-accent/10 px-3 py-2 text-sm font-semibold text-accent-ink">
               <Gift size={16} aria-hidden="true" /> Prono du jour : analyse complète offerte
             </p>
+          )}
+          {!started && analysis.content.paryaj && (
+            <a href="#betcode" className="flex h-12 items-center justify-center gap-2 rounded-xl border border-accent/60 bg-accent/[0.08] px-3 text-sm font-semibold text-accent-ink">
+              <Ticket size={17} aria-hidden="true" /> Ajouter une sélection à mon betcode
+            </a>
           )}
           <AnalysisView
             prediction={analysis.content}

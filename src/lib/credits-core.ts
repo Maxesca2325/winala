@@ -19,7 +19,11 @@
 export interface Balance {
   /** Free credits of today still left: spent first, gone at midnight (Haiti). */
   daily: number;
-  /** Purchased / earned credits: no expiry. */
+  /** Sunday referral credits still left (0 before the final SQL). */
+  referral: number;
+  /** Exclusive expiry day of the referral batch, YYYY-MM-DD. */
+  referralValidUntil: string | null;
+  /** Purchased credits: no expiry. */
   permanent: number;
   total: number;
   /** Haiti calendar day the daily credits belong to, "YYYY-MM-DD", if given. */
@@ -42,6 +46,12 @@ export interface Referral {
   capPerReferee: number;
   percent: number;
   details: RefereeDetail[];
+  earningReferees: number;
+  maxEarningReferees: number;
+  pending: number;
+  nextPayout: string | null;
+  available: number;
+  validUntil: string | null;
 }
 
 const obj = (v: unknown): Record<string, unknown> | null => {
@@ -65,6 +75,8 @@ export function parseBalance(v: unknown): Balance | null {
   if (daily === null || permanent === null) return null;
   return {
     daily,
+    referral: count(b.referral) ?? 0,
+    referralValidUntil: typeof b.referral_valid_until === "string" && DAY_RE.test(b.referral_valid_until) ? b.referral_valid_until : null,
     permanent,
     // The server's total wins when it sends one; it knows its own buckets.
     total: count(b.total) ?? daily + permanent,
@@ -99,6 +111,12 @@ export function parseReferral(v: unknown): Referral | null {
     capPerReferee: count(r.cap_per_referee) ?? 15,
     percent: count(r.percent) ?? 20,
     details,
+    earningReferees: count(r.earning_referees) ?? details.filter((d) => d.creditsEarned > 0).length,
+    maxEarningReferees: count(r.max_earning_referees) ?? 10,
+    pending: count(r.pending) ?? 0,
+    nextPayout: typeof r.next_payout === "string" && DAY_RE.test(r.next_payout) ? r.next_payout : null,
+    available: count(r.available) ?? 0,
+    validUntil: typeof r.valid_until === "string" && DAY_RE.test(r.valid_until) ? r.valid_until : null,
   };
 }
 

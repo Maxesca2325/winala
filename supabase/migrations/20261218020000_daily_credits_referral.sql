@@ -80,21 +80,32 @@
 alter table public.profiles
   add column if not exists daily_credits integer not null default 0
     check (daily_credits >= 0),
-  add column if not exists daily_credits_day date;  -- Haiti day daily_credits belongs to; null = never granted yet
+  add column if not exists daily_credits_day date,  -- Haiti day daily_credits belongs to; null = never granted yet
+  -- Referral bucket (Maxime, 2026-12-17 evening): paid only on Sunday,
+  -- valid 7 days (until the next Sunday midnight, Haiti, exclusive).
+  add column if not exists referral_credits integer not null default 0
+    check (referral_credits >= 0),
+  add column if not exists referral_valid_until date;
 
 alter table public.user_unlocks
   add column if not exists permanent_credits_spent integer not null default 0
     check (permanent_credits_spent >= 0),
   add column if not exists daily_credits_spent integer not null default 0
     check (daily_credits_spent >= 0),
-  add column if not exists daily_day date;  -- Haiti day the refundable daily part was spent
+  add column if not exists daily_day date,  -- Haiti day the refundable daily part was spent
+  add column if not exists referral_credits_spent integer not null default 0
+    check (referral_credits_spent >= 0),
+  add column if not exists referral_valid_until date;
 
 alter table public.user_combos
   add column if not exists permanent_credits_spent integer not null default 0
     check (permanent_credits_spent >= 0),
   add column if not exists daily_credits_spent integer not null default 0
     check (daily_credits_spent >= 0),
-  add column if not exists daily_day date;
+  add column if not exists daily_day date,
+  add column if not exists referral_credits_spent integer not null default 0
+    check (referral_credits_spent >= 0),
+  add column if not exists referral_valid_until date;
 
 -- Before this migration every debit was permanent. Only rows whose split
 -- was never recorded are touched, so re-running cannot rewrite a real split
@@ -147,6 +158,32 @@ alter table public.referrals enable row level security;
 -- which never expose another account's identity.
 revoke all on public.referrals from anon, authenticated;
 
+-- Pending referral gains: a purchase never credits the referrer at once.
+-- payable_on is the Sunday (Haiti) the gain is paid; it then lives 7 days.
+create table if not exists public.referral_pending (
+  id bigint generated always as identity primary key,
+  referrer_id uuid not null references public.profiles (id) on delete cascade,
+  referee_id uuid not null references public.profiles (id) on delete cascade,
+  credits integer not null check (credits > 0),
+  payable_on date not null,
+  tx_reference text not null unique,
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists referral_pending_due_idx
+  on public.referral_pending (referrer_id, payable_on) where paid_at is null;
+alter table public.referral_pending enable row level security;
+revoke all on public.referral_pending from anon, authenticated;
+
+-- Next Sunday strictly after a Haiti day (a Sunday purchase pays the
+-- following Sunday: the week closes Saturday).
+create or replace function public.winala_next_sunday(p_day date)
+returns date language sql immutable set search_path = '' as $$
+  select p_day + case when extract(dow from p_day)::integer = 0 then 7
+                      else 7 - extract(dow from p_day)::integer end;
+$$;
+revoke execute on function public.winala_next_sunday(date) from public, anon, authenticated;
+
 -- ───────────────────────────── Daily reset (private) ─────────────────────────────
 -- Locks the profile row and applies the lazy reset atomically: if the
 -- stored day is not Haiti today (including null, first ever call), the
@@ -160,6 +197,8 @@ returns public.profiles language plpgsql security definer set search_path = '' a
 declare
   v_prof public.profiles%rowtype;
   v_today date := public.haiti_today();
+  v_due integer;
+  v_until date;
 begin
   select * into v_prof from public.profiles where id = p_uid for update;
   if not found then
@@ -170,6 +209,29 @@ begin
     set daily_credits = 3, daily_credits_day = v_today
     where id = p_uid
     returning * into v_prof;
+  end if;
+  -- Referral expiry: the Sunday batch is gone at the next Sunday midnight,
+  -- opened or not. Then lazy Sunday payout (chosen over the pipeline: no
+  -- cron can be late or down, the profile row lock makes it exactly-once,
+  -- and the balance is right at the first read or spend from Sunday on).
+  if v_prof.referral_valid_until is not null and v_prof.referral_valid_until <= v_today then
+    update public.profiles set referral_credits = 0, referral_valid_until = null
+    where id = p_uid returning * into v_prof;
+  end if;
+  with due as (
+    update public.referral_pending set paid_at = now()
+    where referrer_id = p_uid and paid_at is null and payable_on <= v_today
+    returning credits, payable_on
+  )
+  select coalesce(sum(credits) filter (where payable_on + 7 > v_today), 0),
+         max(payable_on + 7) filter (where payable_on + 7 > v_today)
+    into v_due, v_until from due;
+  if v_due > 0 then
+    update public.profiles
+    set referral_credits = referral_credits + v_due, referral_valid_until = v_until
+    where id = p_uid returning * into v_prof;
+    insert into public.credit_ledger (user_id, delta, reason, ref)
+    values (p_uid, v_due, 'REFERRAL', 'sunday:' || (v_until - 7)::text);
   end if;
   return v_prof;
 end;
@@ -192,8 +254,10 @@ begin
   end if;
   return jsonb_build_object(
     'daily', v_prof.daily_credits,
+    'referral', v_prof.referral_credits,
+    'referral_valid_until', v_prof.referral_valid_until,
     'permanent', v_prof.credits_balance,
-    'total', v_prof.daily_credits + v_prof.credits_balance,
+    'total', v_prof.daily_credits + v_prof.referral_credits + v_prof.credits_balance,
     'day', v_prof.daily_credits_day,
     'daily_allowance', 3);
 end;
@@ -214,7 +278,9 @@ declare
   v_daily integer;
   v_perm integer;
   v_daily_spent integer := 0;
+  v_ref_spent integer := 0;
   v_perm_spent integer := 0;
+  v_referral integer := 0;
   owned public.user_unlocks%rowtype;
   is_free boolean;
   target public.analysis_type := p_type;
@@ -237,6 +303,7 @@ begin
     raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002';
   end if;
   v_daily := v_prof.daily_credits;
+  v_referral := v_prof.referral_credits;
   v_perm := v_prof.credits_balance;
 
   select * into owned from public.user_unlocks where user_id = uid and match_id = p_match_id;
@@ -260,7 +327,7 @@ begin
       cost := public.analysis_cost(p_type) - coalesce(public.analysis_cost(owned.analysis_type), 0);
     end if;
 
-    if v_daily + v_perm < cost then
+    if v_daily + v_referral + v_perm < cost then
       raise exception 'INSUFFICIENT_CREDITS' using errcode = 'P0001';
     end if;
   end if;
@@ -275,19 +342,25 @@ begin
 
   if cost > 0 or owned.id is null or owned.analysis_type <> target then
     -- Free credits of the day first: they expire tonight, bought ones do not.
+    -- Spend order: daily (tonight), referral (<= 7 days), bought (never).
     v_daily_spent := least(v_daily, cost);
-    v_perm_spent := cost - v_daily_spent;
+    v_ref_spent := least(v_referral, cost - v_daily_spent);
+    v_perm_spent := cost - v_daily_spent - v_ref_spent;
     update public.profiles
     set daily_credits = daily_credits - v_daily_spent,
+        referral_credits = referral_credits - v_ref_spent,
         credits_balance = credits_balance - v_perm_spent
     where id = uid;
     v_daily := v_daily - v_daily_spent;
+    v_referral := v_referral - v_ref_spent;
     v_perm := v_perm - v_perm_spent;
     insert into public.user_unlocks
       (user_id, match_id, analysis_type, credits_spent,
-       permanent_credits_spent, daily_credits_spent, daily_day)
+       permanent_credits_spent, daily_credits_spent, daily_day,
+       referral_credits_spent, referral_valid_until)
     values (uid, p_match_id, target, cost, v_perm_spent, v_daily_spent,
-            case when v_daily_spent > 0 then v_prof.daily_credits_day end)
+            case when v_daily_spent > 0 then v_prof.daily_credits_day end,
+            v_ref_spent, case when v_ref_spent > 0 then v_prof.referral_valid_until end)
     on conflict (user_id, match_id) do update
       set analysis_type = excluded.analysis_type,
           credits_spent = public.user_unlocks.credits_spent + excluded.credits_spent,
@@ -303,7 +376,15 @@ begin
             else excluded.daily_credits_spent end,
           daily_day = case
             when excluded.daily_credits_spent = 0 then public.user_unlocks.daily_day
-            else excluded.daily_day end;
+            else excluded.daily_day end,
+          referral_credits_spent = case
+            when excluded.referral_credits_spent = 0 then public.user_unlocks.referral_credits_spent
+            when public.user_unlocks.referral_valid_until = excluded.referral_valid_until
+              then public.user_unlocks.referral_credits_spent + excluded.referral_credits_spent
+            else excluded.referral_credits_spent end,
+          referral_valid_until = case
+            when excluded.referral_credits_spent = 0 then public.user_unlocks.referral_valid_until
+            else excluded.referral_valid_until end;
     if cost > 0 then
       insert into public.credit_ledger (user_id, delta, reason, ref) values (uid, -cost, 'UNLOCK', p_match_id);
     end if;
@@ -314,8 +395,9 @@ begin
     'analysis_type', target,
     'charged', cost,
     'daily_charged', v_daily_spent,
+    'referral_charged', v_ref_spent,
     'permanent_charged', v_perm_spent,
-    'balance', v_daily + v_perm,
+    'balance', v_daily + v_referral + v_perm,
     'daily_balance', v_daily,
     'permanent_balance', v_perm,
     'is_lineup_updated', pred.is_lineup_updated,
@@ -337,7 +419,9 @@ declare
   v_daily integer;
   v_perm integer;
   v_daily_spent integer := 0;
+  v_ref_spent integer := 0;
   v_perm_spent integer := 0;
+  v_referral integer := 0;
   v_cost integer;
   v_charged integer := 0;
   v_eligible integer;
@@ -368,6 +452,7 @@ begin
     raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002';
   end if;
   v_daily := v_prof.daily_credits;
+  v_referral := v_prof.referral_credits;
   v_perm := v_prof.credits_balance;
 
   select * into v_combo from public.user_combos
@@ -407,28 +492,34 @@ begin
         detail = format('eligible=%s requested=%s day=%s',
                         coalesce(v_eligible, 0), p_teams, v_day);
     end if;
-    if v_daily + v_perm < v_cost then
+    if v_daily + v_referral + v_perm < v_cost then
       raise exception 'INSUFFICIENT_CREDITS' using errcode = 'P0001',
-        detail = format('balance=%s cost=%s', v_daily + v_perm, v_cost);
+        detail = format('balance=%s cost=%s', v_daily + v_referral + v_perm, v_cost);
     end if;
 
+    -- Spend order: daily (tonight), referral (<= 7 days), bought (never).
     v_daily_spent := least(v_daily, v_cost);
-    v_perm_spent := v_cost - v_daily_spent;
+    v_ref_spent := least(v_referral, v_cost - v_daily_spent);
+    v_perm_spent := v_cost - v_daily_spent - v_ref_spent;
     update public.profiles
     set daily_credits = daily_credits - v_daily_spent,
+        referral_credits = referral_credits - v_ref_spent,
         credits_balance = credits_balance - v_perm_spent
     where id = v_uid;
     v_daily := v_daily - v_daily_spent;
+    v_referral := v_referral - v_ref_spent;
     v_perm := v_perm - v_perm_spent;
     insert into public.user_combos
       (user_id, combo_day, teams, legs, total_odds, combined_probability,
        expected_edge, credits_spent, first_kickoff, last_kickoff,
-       permanent_credits_spent, daily_credits_spent, daily_day)
+       permanent_credits_spent, daily_credits_spent, daily_day,
+       referral_credits_spent, referral_valid_until)
     values
       (v_uid, v_day, p_teams, v_legs, round(v_total, 3), round(v_prob, 4),
        round(v_prob * v_total - 1, 4), v_cost, v_first, v_last,
        v_perm_spent, v_daily_spent,
-       case when v_daily_spent > 0 then v_prof.daily_credits_day end)
+       case when v_daily_spent > 0 then v_prof.daily_credits_day end,
+       v_ref_spent, case when v_ref_spent > 0 then v_prof.referral_valid_until end)
     returning * into v_combo;
     insert into public.credit_ledger (user_id, delta, reason, ref)
     values (v_uid, -v_cost, 'COMBO', v_day::text || ':' || p_teams::text || ':' || v_combo.id::text);
@@ -447,8 +538,9 @@ begin
     'credits_spent', v_combo.credits_spent,
     'charged', v_charged,
     'daily_charged', v_daily_spent,
+    'referral_charged', v_ref_spent,
     'permanent_charged', v_perm_spent,
-    'balance', v_daily + v_perm,
+    'balance', v_daily + v_referral + v_perm,
     'daily_balance', v_daily,
     'permanent_balance', v_perm,
     'already_owned', v_charged = 0,
@@ -472,11 +564,12 @@ declare
   n integer := 0;
   v_prof public.profiles%rowtype;
   v_daily_back integer;
+  v_ref_back integer;
 begin
   -- Lock unrefunded unlocks; refunded_at makes a second call a no-op (idempotent).
   for r in
     select id, user_id, credits_spent, permanent_credits_spent,
-           daily_credits_spent, daily_day
+           daily_credits_spent, daily_day, referral_credits_spent, referral_valid_until
     from public.user_unlocks
     where match_id = p_match_id and refunded_at is null
     for update
@@ -488,13 +581,19 @@ begin
       when r.daily_day = public.haiti_today()
         then least(r.daily_credits_spent, greatest(0, 3 - v_prof.daily_credits))
       else 0 end;
-    if r.permanent_credits_spent > 0 or v_daily_back > 0 then
+    v_ref_back := case
+      when r.referral_valid_until is not null
+       and r.referral_valid_until > public.haiti_today()
+       and v_prof.referral_valid_until = r.referral_valid_until
+        then r.referral_credits_spent else 0 end;
+    if r.permanent_credits_spent > 0 or v_daily_back > 0 or v_ref_back > 0 then
       update public.profiles
       set credits_balance = credits_balance + r.permanent_credits_spent,
-          daily_credits = daily_credits + v_daily_back
+          daily_credits = daily_credits + v_daily_back,
+          referral_credits = referral_credits + v_ref_back
       where id = r.user_id;
       insert into public.credit_ledger (user_id, delta, reason, ref)
-      values (r.user_id, r.permanent_credits_spent + v_daily_back, 'REFUND', p_match_id);
+      values (r.user_id, r.permanent_credits_spent + v_daily_back + v_ref_back, 'REFUND', p_match_id);
     end if;
     update public.user_unlocks set refunded_at = now() where id = r.id;
     n := n + 1;
@@ -554,25 +653,36 @@ $$;
 
 -- ───────────────────────────── Referral: my numbers ─────────────────────────────
 create or replace function public.my_referral()
-returns jsonb language plpgsql stable security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_uid uuid := auth.uid();
   v_code text;
+  v_prof public.profiles%rowtype;
 begin
   if v_uid is null then
     raise exception 'NOT_AUTHENTICATED' using errcode = '28000';
   end if;
-  select referral_code into v_code from public.profiles where id = v_uid;
-  if not found then
+  v_prof := public.winala_refresh_daily(v_uid);
+  if v_prof.id is null then
     raise exception 'PROFILE_NOT_FOUND' using errcode = 'P0002';
   end if;
+  v_code := v_prof.referral_code;
   return jsonb_build_object(
     'code', v_code,
     'referees', (select count(*) from public.referrals where referrer_id = v_uid),
     'credits_earned', coalesce((select sum(credits_earned) from public.referrals
                                  where referrer_id = v_uid), 0),
     'cap_per_referee', 15,
+    'max_earning_referees', 10,
+    'earning_referees', (select count(*) from public.referrals
+                          where referrer_id = v_uid and credits_earned > 0),
     'percent', 20,
+    'pending', coalesce((select sum(credits) from public.referral_pending
+                          where referrer_id = v_uid and paid_at is null), 0),
+    'next_payout', (select min(payable_on) from public.referral_pending
+                     where referrer_id = v_uid and paid_at is null),
+    'available', v_prof.referral_credits,
+    'valid_until', v_prof.referral_valid_until,
     -- Amounts and dates only: no referee id, email or phone ever leaves.
     'details', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -637,14 +747,23 @@ begin
   if found then
     -- floor(20% of credits bought), capped at 15 per referee in total.
     -- Integer arithmetic: 60 -> 12, 180 -> 36 capped to 15, 420 -> 15.
-    v_bonus := least(tx.credits_added * 20 / 100, 15 - v_ref.credits_earned);
+    -- Maxime: 10 earning referees at most. Later friends may still sign
+    -- up with the link, they simply earn the referrer nothing. Lock the
+    -- referrer profile so two first purchases cannot both take slot 10.
+    perform 1 from public.profiles where id = v_ref.referrer_id for update;
+    if v_ref.credits_earned = 0 and (select count(*) from public.referrals
+        where referrer_id = v_ref.referrer_id and credits_earned > 0) >= 10 then
+      v_bonus := 0;
+    else
+      v_bonus := least(tx.credits_added * 20 / 100, 15 - v_ref.credits_earned);
+    end if;
     if v_bonus > 0 then
-      update public.profiles set credits_balance = credits_balance + v_bonus
-      where id = v_ref.referrer_id;
-      -- The journal: our transaction reference traces the purchase without
-      -- naming the referee in the referrer's own ledger.
-      insert into public.credit_ledger (user_id, delta, reason, ref)
-      values (v_ref.referrer_id, v_bonus, 'REFERRAL', tx.reference);
+      -- NOT credited now: pending until Sunday (Haiti), then valid 7 days.
+      -- tx_reference unique = a purchase can never queue the bonus twice.
+      insert into public.referral_pending
+        (referrer_id, referee_id, credits, payable_on, tx_reference)
+      values (v_ref.referrer_id, tx.user_id, v_bonus,
+              public.winala_next_sunday(public.haiti_today()), tx.reference);
       update public.referrals set credits_earned = credits_earned + v_bonus
       where referee_id = tx.user_id;
     else

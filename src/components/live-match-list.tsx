@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, ChevronRight, Gift, ListChecks, Lock, LockOpen, RefreshCw, Search, X } from "lucide-react";
+import { Check, ChevronRight, Gift, History, ListChecks, Lock, LockOpen, RefreshCw, Search, X } from "lucide-react";
 import { ConfidenceChip, Crest } from "./analysis";
 import { BatchBar, BatchResults, type BatchReport } from "./batch-unlock";
 import { LEAGUES } from "@/lib/demo-data";
@@ -145,6 +145,7 @@ export function LiveMatchList() {
             </p>
           </div>
         ) : (
+          <>
           <button
             type="button"
             onClick={() => {
@@ -157,6 +158,12 @@ export function LiveMatchList() {
             <span className="flex-1 text-left">Analyser plusieurs matchs</span>
             <span className="text-xs font-normal text-text-3">1 crédit par analyse</span>
           </button>
+          <Link href="/app/analyses" className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-surface-2">
+            <History size={18} className="text-accent-ink" aria-hidden="true" />
+            <span className="flex-1">Mes analyses</span>
+            <span className="text-xs font-normal text-text-3">débloquées, sans repayer</span>
+          </Link>
+          </>
         ))}
 
       {report && <BatchResults report={report} onClose={() => setReport(null)} />}

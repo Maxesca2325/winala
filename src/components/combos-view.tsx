@@ -184,7 +184,7 @@ export function CombosView() {
           et la probabilité vraie du combo t&apos;est montrée en gros avant que tu décides quoi que ce soit. Tu
           préfères choisir toi-même ?{" "}
           <Link href="/app/ticket" className="font-semibold text-accent-ink hover:underline">
-            Ton ticket
+            Ton betcode
           </Link>{" "}
           reste à toi.
         </p>

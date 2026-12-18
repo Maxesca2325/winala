@@ -143,10 +143,19 @@ export function LiveRecharge() {
               </div>
               <dd className="font-display text-2xl">{balance.daily}</dd>
             </div>
+            {balance.referral > 0 && (
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <dt className="font-semibold">Parrainage du dimanche</dt>
+                  <dd className="text-text-2">Valables 7 jours{balance.referralValidUntil ? `, jusqu'au ${balance.referralValidUntil} à minuit (Haïti)` : ""}. Dépensés après ceux du jour, avant tes achats.</dd>
+                </div>
+                <dd className="font-display text-2xl">{balance.referral}</dd>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-3">
               <div>
                 <dt className="font-semibold">Sans expiration</dt>
-                <dd className="text-text-2">Tes achats et ton parrainage. Ils ne périment pas.</dd>
+                <dd className="text-text-2">Tes crédits achetés. Ils ne périment pas, et ils sont dépensés en dernier.</dd>
               </div>
               <dd className="font-display text-2xl">{balance.permanent}</dd>
             </div>

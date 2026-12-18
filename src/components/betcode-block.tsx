@@ -45,8 +45,8 @@ function safeLink(v: unknown): string | null {
 
 export function BetcodeBlock({
   legs,
-  keptText = "Ton ticket est conservé.",
-  refusalHint = "Ton ticket est conservé : retire ou remplace la sélection concernée, puis réessaie.",
+  keptText = "Tes sélections sont conservées.",
+  refusalHint = "Tes sélections sont conservées : retire ou remplace la sélection concernée, puis réessaie.",
 }: {
   legs: BasketLeg[];
   /** What survives a failure, said in the caller's words (ticket, combo…). */
@@ -92,7 +92,7 @@ export function BetcodeBlock({
       if (res.status === 409) {
         // Clean refusal from the service, shown exactly as it said it.
         setRefusal({
-          error: typeof body.error === "string" ? body.error : "Ticket refusé, rien n'a été généré.",
+          error: typeof body.error === "string" ? body.error : "Sélections refusées, rien n'a été généré.",
           reasons: Array.isArray(body.reasons) ? body.reasons.map(String) : [],
         });
         return;
@@ -262,7 +262,7 @@ function BetcodeCard({ betcode, changed }: { betcode: Betcode; changed: boolean 
       )}
       <p className="mt-3 text-xs leading-snug text-text-3">
         Aucun pari n&apos;a été placé par Winala. Les cotes peuvent encore bouger, et un match qui commence peut
-        rendre le code inutilisable : vérifie ton ticket chez Paryaj Lakay avant de décider quoi que ce soit.
+        rendre le code inutilisable : vérifie tes sélections chez Paryaj Lakay avant de décider quoi que ce soit.
       </p>
     </section>
   );

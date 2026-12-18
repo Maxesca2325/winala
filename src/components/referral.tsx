@@ -80,7 +80,9 @@ export function ReferralCard() {
       </p>
       <p className="mt-2 text-sm leading-snug text-text-2">
         En clair : rien à l&apos;inscription, rien s&apos;il n&apos;achète pas, et jamais plus de {r.capPerReferee} crédits pour un
-        même ami, même s&apos;il achète beaucoup. Les crédits gagnés n&apos;expirent pas.
+        même ami, même s&apos;il achète beaucoup, et <strong className="text-text">{r.maxEarningReferees} amis qui rapportent au maximum</strong> : au-delà, tes amis peuvent toujours s&apos;inscrire avec ton lien, mais les nouveaux ne rapportent rien. Les crédits de parrainage ne sont pas instantanés :
+        ils sont versés <strong className="text-text">chaque dimanche</strong> et valables <strong className="text-text">7 jours</strong>,
+        jusqu&apos;au dimanche suivant à minuit, heure d&apos;Haïti. Après, ils expirent.
       </p>
 
       <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm text-text-2">
@@ -114,6 +116,16 @@ export function ReferralCard() {
         Partager sur WhatsApp
       </a>
 
+      <p className="mt-4 text-sm font-semibold">
+        {r.earningReferees}/{r.maxEarningReferees} filleuls qui rapportent
+        {r.earningReferees >= r.maxEarningReferees && <span className="font-normal text-text-2"> · maximum atteint, les nouveaux inscrits ne rapportent rien</span>}
+      </p>
+      {(r.pending > 0 || r.available > 0) && (
+        <p className="mt-4 rounded-lg bg-surface-2 p-3 text-sm leading-snug text-text-2">
+          {r.available > 0 && <>Disponibles maintenant : <strong className="text-text">{creditsText(r.available)}</strong>{r.validUntil && <>, à utiliser avant le <span className="capitalize">{sinceText(r.validUntil)}</span> à minuit</>}. </>}
+          {r.pending > 0 && <>En attente : <strong className="text-text">{creditsText(r.pending)}</strong>{r.nextPayout && <>, versés le <span className="capitalize">{sinceText(r.nextPayout)}</span></>}.</>}
+        </p>
+      )}
       <p className="mt-4 text-sm text-text-2">
         {r.referees === 0 ? (
           "Personne n'est encore inscrit avec ton lien."

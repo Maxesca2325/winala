@@ -28,16 +28,16 @@ export function TicketView() {
   return (
     <div className="space-y-3">
       <h1 className="flex items-center gap-2 px-1 pt-1 text-lg font-semibold">
-        <Ticket size={20} className="text-text-2" aria-hidden="true" /> Mon ticket
+        <Ticket size={20} className="text-text-2" aria-hidden="true" /> Mon betcode
       </h1>
 
       {legs.length === 0 ? (
         <div className="rounded-card border border-line bg-surface p-5">
-          <p className="font-semibold">Ton ticket est vide.</p>
+          <p className="font-semibold">Ton betcode est vide.</p>
           <p className="mt-1.5 text-sm leading-snug text-text-2">
             {LIVE
-              ? "Débloque l'analyse d'un match, regarde les vraies cotes Paryaj Lakay, et ajoute les sélections que tu choisis toi-même. Winala ne t'impose aucun ticket."
-              : "En mode démo il n'y a pas de vraies cotes : le ticket et le betcode arrivent avec les analyses réelles."}
+              ? "Débloquer une analyse ne remplit pas le betcode tout seul. Le geste exact : 1) ouvre une analyse, 2) touche le bouton « Ajouter une sélection à mon betcode », 3) touche « Ajouter à mon betcode » sur la sélection que tu choisis. Elle apparaît ici, avec le compteur sur l'onglet Betcode. Winala ne t'impose aucune sélection."
+              : "En mode démo il n'y a pas de vraies cotes : le betcode arrive avec les analyses réelles."}
           </p>
           <Link
             href="/app"
@@ -45,6 +45,11 @@ export function TicketView() {
           >
             Voir les matchs
           </Link>
+          {LIVE && (
+            <Link href="/app/analyses" className="mt-2 flex h-12 items-center justify-center rounded-xl border border-line font-semibold text-text-2 hover:text-text">
+              Mes analyses débloquées
+            </Link>
+          )}
         </div>
       ) : (
         <>
@@ -85,7 +90,7 @@ export function TicketView() {
                   <button
                     type="button"
                     onClick={() => removeFromBasket(l.match_id)}
-                    aria-label={`Retirer « ${l.label} » (${l.match_label}) de mon ticket`}
+                    aria-label={`Retirer « ${l.label} » (${l.match_label}) de mon betcode`}
                     className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line text-text-2 hover:text-text"
                   >
                     <X size={16} aria-hidden="true" />
@@ -93,7 +98,7 @@ export function TicketView() {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-text-3">Les matchs commencés sortent du ticket automatiquement.</p>
+            <p className="text-xs text-text-3">Les matchs commencés sortent du betcode automatiquement.</p>
           </section>
 
           <section className="rounded-card border border-line bg-surface p-4" aria-label="Cote totale et probabilité">
@@ -122,7 +127,7 @@ export function TicketView() {
         <ShieldAlert size={17} className="mt-0.5 shrink-0 text-text-3" aria-hidden="true" />
         <span>
           <strong className="text-text">18+</strong> · Parier comporte des risques : ne mise que ce que tu peux
-          perdre, un ticket n&apos;est jamais sûr.{" "}
+          perdre, un betcode n&apos;est jamais sûr.{" "}
           <Link href="/jeu-responsable" className="font-semibold text-accent-ink hover:underline">
             Jeu responsable
           </Link>

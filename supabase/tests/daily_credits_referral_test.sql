@@ -80,7 +80,7 @@ declare v jsonb;
 begin
   perform pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
   v := public.my_balance();
-  perform pg_temp.check(v = jsonb_build_object('daily', 3, 'permanent', 3, 'total', 6,
+  perform pg_temp.check(v = jsonb_build_object('daily', 3, 'referral', 0, 'referral_valid_until', null, 'permanent', 3, 'total', 6,
       'day', public.haiti_today(), 'daily_allowance', 3),
     'first call grants 3 daily (sign-up 3 permanent still there): ' || v::text);
   -- Spent today: a second read must NOT top it back up.
@@ -248,23 +248,23 @@ begin
   v := public.confirm_payment(v_ref, 'MONCASH', 'MC-DC-1', 100);
   perform pg_temp.check(v ->> 'status' = 'COMPLETED' and (v ->> 'credits_added')::int = 60
     and (v ->> 'referral_bonus')::int = 12, '60 bought -> 12 referral credits: ' || v::text);
-  perform pg_temp.check((select credits_balance = v_before + 12 from public.profiles
+  perform pg_temp.check((select credits_balance = v_before from public.profiles
       where id = '00000000-0000-0000-0000-0000000000d6')
     and (select credits_balance = 3 + 60 from public.profiles
       where id = '00000000-0000-0000-0000-0000000000d7')
     and (select credits_earned = 12 from public.referrals
       where referee_id = '00000000-0000-0000-0000-0000000000d7')
-    and (select delta = 12 from public.credit_ledger
-      where user_id = '00000000-0000-0000-0000-0000000000d6' and reason = 'REFERRAL' and ref = v_ref),
-    'bonus permanent, cap counter and ledger journal written');
+    and (select credits = 12 and extract(dow from payable_on) = 0 and payable_on > public.haiti_today()
+      from public.referral_pending where tx_reference = v_ref),
+    'bonus pending until Sunday, not credited at once');
 
   -- Webhook retry / verify poll: same reference + provider id, no second bonus.
   v := public.confirm_payment(v_ref, 'MONCASH', 'MC-DC-1', 100);
   perform pg_temp.check(v ->> 'status' = 'ALREADY_PROCESSED'
-    and (select credits_balance = v_before + 12 from public.profiles
+    and (select credits_balance = v_before from public.profiles
       where id = '00000000-0000-0000-0000-0000000000d6')
-    and (select count(*) = 1 from public.credit_ledger
-      where user_id = '00000000-0000-0000-0000-0000000000d6' and reason = 'REFERRAL'),
+    and (select count(*) = 1 from public.referral_pending
+      where referrer_id = '00000000-0000-0000-0000-0000000000d6'),
     'double confirm: no double bonus');
 
   -- Second purchase: 20% of 60 = 12, capped to 3 (15 per referee in total).
@@ -278,7 +278,7 @@ begin
   select reference into v_ref from public.create_payment('pro', 'MONCASH');
   v := public.confirm_payment(v_ref, 'MONCASH', 'MC-DC-3', 500);
   perform pg_temp.check((v ->> 'referral_bonus')::int = 0 and (v ->> 'credits_added')::int = 420
-    and (select credits_balance = v_before + 15 from public.profiles
+    and (select credits_balance = v_before from public.profiles
       where id = '00000000-0000-0000-0000-0000000000d6'),
     'cap reached: no more bonus, buyer credited in full');
 
@@ -303,6 +303,19 @@ begin
     and (v #> '{details,0}') ? 'since'
     and not ((v #> '{details,0}') ?| array['referee_id', 'email', 'phone_or_email', 'id']),
     'my_referral: code, counts, capped detail, no referee identity');
+  perform pg_temp.check((v ->> 'pending')::int = 15 and (v ->> 'available')::int = 0,
+    '15 pending, nothing available before Sunday');
+  -- Simulate Sunday: due batch pays on first read, valid 7 days, then expires.
+  update public.referral_pending set payable_on = public.haiti_today()
+   where referrer_id = '00000000-0000-0000-0000-0000000000d6' and paid_at is null;
+  v := public.my_balance();
+  perform pg_temp.check((v ->> 'referral')::int = 15
+    and (v ->> 'referral_valid_until')::date = public.haiti_today() + 7,
+    'Sunday payout: 15 referral credits, 7 days');
+  perform pg_temp.check((public.my_balance() ->> 'referral')::int = 15, 'payout exactly once');
+  update public.profiles set referral_valid_until = public.haiti_today()
+   where id = '00000000-0000-0000-0000-0000000000d6';
+  perform pg_temp.check((public.my_balance() ->> 'referral')::int = 0, 'expired at next Sunday');
   perform pg_temp.as_user('00000000-0000-0000-0000-0000000000d8');
   perform pg_temp.check((public.my_referral() ->> 'referees')::int = 0
     and public.my_referral() -> 'details' = '[]'::jsonb, 'my_referral empty is clean');

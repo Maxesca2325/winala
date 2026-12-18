@@ -79,23 +79,23 @@ export function ParyajSelections({
       r.ok
         ? r.replaced
           ? `Sélection remplacée : une seule par match, c'est « ${s.label} » maintenant.`
-          : null
+          : `✓ « ${s.label} » ajoutée à ton betcode (${r.legs.length} sélection${r.legs.length > 1 ? "s" : ""}). Touche « Voir mon betcode » en bas pour générer ton code, ou continue avec un autre match.`
         : r.reason === "FULL"
-          ? `Ton ticket a déjà ${MAX_LEGS} sélections, le maximum. Retire-en une pour ajouter celle-ci.`
+          ? `Ton betcode a déjà ${MAX_LEGS} sélections, le maximum. Retire-en une pour ajouter celle-ci.`
           : r.reason === "STARTED"
-            ? "Ce match vient de commencer : il ne peut plus entrer dans un ticket."
+            ? "Ce match vient de commencer : il ne peut plus entrer dans ton betcode."
             : "Cette sélection n'est plus utilisable.",
     );
   }
 
   return (
-    <section className="rounded-card border border-line bg-surface p-4" aria-label="Sélections Paryaj Lakay">
+    <section id="betcode" className="scroll-mt-20 rounded-card border border-line bg-surface p-4" aria-label="Sélections Paryaj Lakay">
       <h2 className="flex items-center gap-2 font-semibold">
-        <Ticket size={18} className="text-text-2" aria-hidden="true" /> Ton ticket, ton choix
+        <Ticket size={18} className="text-text-2" aria-hidden="true" /> Mon betcode, mon choix
       </h2>
       <p className="mt-1.5 text-sm leading-snug text-text-2">
         Les vraies sélections Paryaj Lakay de ce match, avec la probabilité du modèle. Ajoute celle que
-        tu veux, ou aucune : une seule par match.
+        tu veux, ou aucune : une seule par match. Débloquer une analyse ne remplit pas le betcode tout seul, c&apos;est ce bouton « Ajouter » qui le fait.
       </p>
       <p className="mt-1.5 text-xs leading-snug text-text-3">
         {paryaj.odds_read_at ? (
@@ -136,7 +136,7 @@ export function ParyajSelections({
                   {inTicket ? (
                     <div className="flex shrink-0 items-center gap-1.5">
                       <span className="flex h-10 items-center gap-1 rounded-xl bg-accent/10 px-2.5 text-xs font-semibold text-accent-ink">
-                        <Check size={15} aria-hidden="true" /> Dans mon ticket
+                        <Check size={15} aria-hidden="true" /> Dans mon betcode
                       </span>
                       <button
                         type="button"
@@ -144,7 +144,7 @@ export function ParyajSelections({
                           removeFromBasket(matchId);
                           setNotice(null);
                         }}
-                        aria-label={`Retirer « ${s.label} » de mon ticket`}
+                        aria-label={`Retirer « ${s.label} » de mon betcode`}
                         className="grid h-10 w-10 place-items-center rounded-xl border border-line text-text-2 hover:text-text"
                       >
                         <X size={16} aria-hidden="true" />
@@ -157,7 +157,7 @@ export function ParyajSelections({
                       className="flex h-10 shrink-0 items-center gap-1 rounded-xl border border-line px-2.5 text-xs font-semibold hover:bg-surface-2"
                     >
                       <Plus size={15} aria-hidden="true" />
-                      {mine ? "Remplacer" : "Ajouter à mon ticket"}
+                      {mine ? "Remplacer" : "Ajouter à mon betcode"}
                     </button>
                   )}
                 </li>
@@ -173,7 +173,7 @@ export function ParyajSelections({
           className="mt-4 flex h-12 items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent hover:bg-accent-press"
         >
           <Ticket size={17} aria-hidden="true" />
-          Voir mon ticket ({legs.length} sélection{legs.length > 1 ? "s" : ""})
+          Voir mon betcode ({legs.length} sélection{legs.length > 1 ? "s" : ""})
         </Link>
       )}
     </section>

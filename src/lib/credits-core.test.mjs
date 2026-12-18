@@ -14,8 +14,8 @@ import {
 } from "./credits-core.ts";
 
 test("my_balance: the contract shape, jsonb object or one table row", () => {
-  const row = { daily: 2, permanent: 57, total: 59, day: "2026-12-17", daily_allowance: 3 };
-  assert.deepEqual(parseBalance(row), { daily: 2, permanent: 57, total: 59, day: "2026-12-17", dailyAllowance: 3 });
+  const row = { daily: 2, referral: 0, referralValidUntil: null, permanent: 57, total: 59, day: "2026-12-17", daily_allowance: 3 };
+  assert.deepEqual(parseBalance(row), { daily: 2, referral: 0, referralValidUntil: null, permanent: 57, total: 59, day: "2026-12-17", dailyAllowance: 3 });
   assert.deepEqual(parseBalance([row]), parseBalance(row));
   // Numeric strings and a missing total still read; the server total wins.
   assert.equal(parseBalance({ daily: "3", permanent: "0" }).total, 3);
@@ -27,7 +27,7 @@ test("my_balance: anything untrustworthy is null, so the app falls back", () => 
     assert.equal(parseBalance(v), null, JSON.stringify(v));
   // A bad day/allowance is dropped, not fatal.
   assert.deepEqual(parseBalance({ daily: 0, permanent: 4, day: "demain" }), {
-    daily: 0, permanent: 4, total: 4, day: null, dailyAllowance: null,
+    daily: 0, referral: 0, referralValidUntil: null, permanent: 4, total: 4, day: null, dailyAllowance: null,
   });
 });
 

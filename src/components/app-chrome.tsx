@@ -81,11 +81,11 @@ export function DemoBanner() {
 }
 
 // Five tabs (step 8): the combos are a paid product, they get their own door.
-// "Ticket" instead of "Mon ticket" so five labels stay on one line on a phone.
+// "Betcode", the word Paryaj Lakay players already use (Maxime, 2026-12-17).
 const tabs = [
-  { href: "/app", label: "Matchs", icon: ListOrdered, badge: false, match: (p: string) => p === "/app" || p.startsWith("/app/match") },
+  { href: "/app", label: "Matchs", icon: ListOrdered, badge: false, match: (p: string) => p === "/app" || p.startsWith("/app/match") || p.startsWith("/app/analyses") },
   { href: "/app/combos", label: "Combos", icon: Layers, badge: false, match: (p: string) => p.startsWith("/app/combos") },
-  { href: "/app/ticket", label: "Ticket", icon: Ticket, badge: true, match: (p: string) => p.startsWith("/app/ticket") },
+  { href: "/app/ticket", label: "Betcode", icon: Ticket, badge: true, match: (p: string) => p.startsWith("/app/ticket") },
   { href: "/tracker", label: "Historique", icon: ChartNoAxesColumn, badge: false, match: (p: string) => p.startsWith("/tracker") },
   { href: "/app/credits", label: "Crédits", icon: Coins, badge: false, match: (p: string) => p.startsWith("/app/credits") },
 ];

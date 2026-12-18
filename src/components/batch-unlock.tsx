@@ -13,6 +13,7 @@ import {
   type BatchOutcome,
   type UnlockAttempt,
 } from "@/lib/batch-unlock-core";
+import { useBasket } from "@/lib/basket";
 
 /**
  * Step 7B, several matches at once (asked for while testing): the sticky
@@ -236,7 +237,9 @@ export function BatchBar({
   );
 }
 
-export function BatchResults({ report, onClose }: { report: BatchReport; onClose: () => void }) {
+export function BatchResults({
+  report, onClose }: { report: BatchReport; onClose: () => void }) {
+  const legs = useBasket();
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "start" });
@@ -316,17 +319,16 @@ export function BatchResults({ report, onClose }: { report: BatchReport; onClose
             >
               {open.length > 1 ? "Commencer la première" : "Voir l'analyse"}
             </Link>
-            <Link
-              href="/app/ticket"
-              className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line px-4 text-sm font-semibold text-text-2 hover:text-text"
-            >
-              <Ticket size={16} aria-hidden="true" /> Mon ticket
-            </Link>
+            {legs.length > 0 && (
+              <Link href="/app/ticket" className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-line px-4 text-sm font-semibold text-text-2 hover:text-text">
+                <Ticket size={16} aria-hidden="true" /> Mon betcode ({legs.length})
+              </Link>
+            )}
           </div>
           {open.length > 1 && (
             <p className="mt-2 text-xs text-text-3">
               Dans chaque analyse, « Suivante » t&apos;emmène à la prochaine du lot. Tes sélections Paryaj Lakay
-              s&apos;ajoutent au même ticket.
+              s&apos;ajoutent au même betcode, avec le bouton « Ajouter à mon betcode » dans chaque analyse.
             </p>
           )}
         </>
@@ -396,19 +398,21 @@ export function BatchNav({ id, lot }: { id: string; lot: string[] }) {
 }
 
 /** After the analysis and its Paryaj Lakay selections: the next one, or the ticket. */
-export function BatchFooter({ id, lot }: { id: string; lot: string[] }) {
+export function BatchFooter({
+  id, lot }: { id: string; lot: string[] }) {
+  const legs = useBasket();
   const p = batchPosition(id, lot);
   if (!p) return null;
   if (!p.next) {
     return (
       <div className="rounded-card border border-line bg-surface p-4">
-        <p className="text-sm text-text-2">C&apos;était la dernière analyse du lot. Tes sélections t&apos;attendent dans ton ticket.</p>
+        <p className="text-sm text-text-2">{legs.length > 0 ? `C'était la dernière analyse du lot. ${legs.length} sélection${legs.length > 1 ? "s" : ""} t'attend${legs.length > 1 ? "ent" : ""} dans ton betcode.` : "C'était la dernière analyse du lot, et ton betcode est encore vide : débloquer ne le remplit pas tout seul. Remonte dans une analyse et touche « Ajouter à mon betcode » sur les sélections que tu choisis."}</p>
         <div className="mt-3 flex gap-2">
           <Link
             href="/app/ticket"
             className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-on-accent hover:bg-accent-press"
           >
-            <Ticket size={16} aria-hidden="true" /> Voir mon ticket
+            <Ticket size={16} aria-hidden="true" /> {legs.length > 0 ? `Voir mon betcode (${legs.length})` : "Mon betcode"}
           </Link>
           <Link
             href="/app"
@@ -430,10 +434,10 @@ export function BatchFooter({ id, lot }: { id: string; lot: string[] }) {
       </Link>
       <Link
         href="/app/ticket"
-        aria-label="Mon ticket"
+        aria-label="Mon betcode"
         className="flex h-14 items-center justify-center gap-1.5 rounded-xl border border-line px-4 text-sm font-semibold text-text-2 hover:text-text"
       >
-        <Ticket size={16} aria-hidden="true" /> Ticket
+        <Ticket size={16} aria-hidden="true" /> Betcode{legs.length > 0 ? ` (${legs.length})` : ""}
       </Link>
     </div>
   );

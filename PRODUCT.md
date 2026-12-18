@@ -25,7 +25,7 @@ Honest probabilities, not tips. Every pick is published with a timestamp before 
 ## Operating Context
 
 - Mobile-first, very light pages; must work on slow and dropping connections.
-- Credits only (no subscription in v1): 3 free credits at sign-up. Packs in HTG: Découverte 5 cr / 100 HTG, Week-end 15 cr / 250 HTG, Pro 40 cr / 500 HTG. 1 credit = standard analysis, 2 credits = deep Value Bet report.
+- Credits only (no subscription in v1). Step 10 (2026-12-17, Maxime): 3 free credits EVERY day, spent first, expiring at midnight Haiti time; purchased credits never expire. Packs in HTG: Découverte 60 cr / 100 HTG, Week-end 180 cr / 250 HTG, Pro 420 cr / 500 HTG. 1 credit = one match analysis; a combo costs teams + 1 (2 teams = 3 cr … 10 = 11). Referral: 20 % of the credits a referee BUYS, capped at 15 credits per referee in total, nothing at sign-up. Never display a rounded "HTG per credit" (100/60 is not 2): say what the pack gives.
 - One match per day is fully free ("prono du jour"), meant to be shared on the AyitiSport page.
 - Locked matches show only a vague confidence level; numbers hidden.
 - Payment: MonCash and NatCash, HTG. No clean gateway/webhook in Haiti: aggregator or manual confirmation, with idempotent crediting.

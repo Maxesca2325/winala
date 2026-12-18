@@ -93,7 +93,8 @@ test("combo valide, forme my_combos sans charged/balance acceptée", () => {
 test("combo mal formé : jamais affiché à moitié", () => {
   assert.equal(parseCombo(combo({ teams: 3 })), null); // 2 legs pour 3 équipes
   assert.equal(parseCombo(combo({ legs: [leg(1), leg(2, { odds: 1 })] })), null);
-  assert.equal(parseCombo(combo({ legs: [leg(1), leg(2, { selection_id: "42" })] })), null);
+  assert.equal(parseCombo(combo({ legs: [leg(1), leg(2, { selection_id: "42x" })] })), null);
+  assert.equal(parseCombo(combo({ legs: [leg(1), leg(2, { selection_id: 2 ** 60 })] })), null); // jamais arrondi en silence
   assert.equal(parseCombo(combo({ combined_probability: 0 })), null);
   assert.equal(parseCombo(combo({ teams: 11 })), null);
   assert.equal(parseCombo("x"), null);
@@ -136,4 +137,51 @@ test("libellés de jour sans décalage de fuseau", () => {
   assert.equal(dayName(1, "2026-12-18"), "Demain");
   assert.match(dayName(2, "2026-12-19"), /19 décembre/);
   assert.match(dayName(null, "2026-12-18"), /18 décembre/);
+});
+
+// ── Production, 2026-12-17 : combo de 5 débité (6 crédits), invisible ──
+// La vraie forme du fil, lue dans supabase/migrations/20261218000000_combos.sql :
+// buy_combo / my_combos renvoient du JSONB construit en SQL, donc id bigint,
+// event_id / selection_id bigint et tous les numeric (total_odds, odds,
+// probability, edge…) voyagent en NOMBRES JSON, date et timestamptz en chaînes.
+// Le premier parseur exigeait un id chaîne : achat null, Mes combos vide,
+// alors que la base avait débité et créé la ligne dans la même transaction.
+const realLeg = (n) => ({
+  match_id: `paryaj-${n}`, event_id: 97371727 + n, selection_id: 13109048116 + n,
+  key: "dc:1x", label: "Équipe ou nul", match_label: `Équipe ${n} – Adversaire ${n}`,
+  kickoff_utc: "2026-12-18T20:00:00Z", odds: 1.35, probability: 0.72, edge: -0.028,
+  odds_read_at: "2026-12-17T23:00:00Z",
+});
+const realBuy = {
+  id: 1, combo_day: "2026-12-18", day_offset: 1, teams: 5,
+  legs: [1, 2, 3, 4, 5].map(realLeg), total_odds: 4.484, combined_probability: 0.1935,
+  expected_edge: -0.1323, credits_spent: 6, charged: 6, balance: 93, already_owned: false,
+  first_kickoff: "2026-12-18T20:00:00Z", last_kickoff: "2026-12-18T22:00:00Z",
+  started: false, created_at: "2026-12-18T00:40:12.123456+00:00",
+};
+
+test("réponse réelle buy_combo : le combo payé se lit, solde compris", () => {
+  const c = parseCombo(realBuy);
+  assert.deepEqual([c.id, c.teams, c.legs.length, c.charged, c.balance, c.total_odds], ["1", 5, 5, 6, 93, 4.484]);
+  assert.equal(c.legs[0].selection_id, 13109048117);
+});
+
+test("réponse réelle my_combos : le combo déjà acheté réapparaît, sans rachat", () => {
+  const row = { ...realBuy };
+  for (const k of ["day_offset", "charged", "balance", "already_owned"]) delete row[k];
+  const mine = parseCombos([row]);
+  assert.equal(mine.length, 1);
+  // Même jour, même taille : l'écran le reconnaît comme déjà à lui (unique en
+  // base + already_owned), donc aucun second débit n'est même proposé.
+  assert.equal(findOwned(mine, "2026-12-18", 5).id, "1");
+  assert.equal(parseCombo({ ...realBuy, charged: 0, already_owned: true }).charged, 0);
+});
+
+test("variante chaînes (bigint/numeric en texte) : lue aussi, bornes gardées", () => {
+  const asStrings = JSON.parse(JSON.stringify(realBuy, (_, v) => (typeof v === "number" ? String(v) : v)));
+  const c = parseCombo(asStrings);
+  assert.deepEqual([c.id, c.teams, c.balance, c.legs[0].odds, c.legs[0].selection_id], ["1", 5, 93, 1.35, 13109048117]);
+  assert.equal(parseCombo({ ...realBuy, total_odds: "0.5" }), null);
+  assert.equal(parseCombo({ ...realBuy, id: null }), null);
+  assert.equal(parseCombo({ ...realBuy, id: -3 }), null);
 });

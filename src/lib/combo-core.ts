@@ -74,8 +74,29 @@ export interface Combo {
 
 const obj = (v: unknown): Record<string, unknown> | null =>
   typeof v === "object" && v !== null ? (v as Record<string, unknown>) : null;
-const int = (v: unknown): v is number => Number.isInteger(v);
-const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+/**
+ * The REAL wire shape (production bug, 2026-12-17): buy_combo / my_combos
+ * return JSONB built in SQL, so a bigint id and every numeric travel as JSON
+ * NUMBERS — "id": 1, not "id": "1". The first parser demanded a string id,
+ * so a combo the database had created AND debited parsed to null at purchase
+ * and again in "Mes combos": paid, invisible. Numbers are therefore read
+ * for what they are, numeric strings are tolerated too (a table-shaped RPC
+ * or a PostgREST setting would send bigint/numeric that way), and every
+ * range check below still applies. Big ids must stay exact: an integer past
+ * Number.MAX_SAFE_INTEGER is refused, never silently rounded into another
+ * Paryaj Lakay selection.
+ */
+const num = (v: unknown): number | null => {
+  const n = typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+const int = (v: unknown): number | null => {
+  const n = num(v);
+  return n !== null && Number.isSafeInteger(n) ? n : null;
+};
+/** user_combos.id is a bigint: a JSON number live, kept as a string here. */
+const rowId = (v: unknown): string | null =>
+  typeof v === "string" && v.length > 0 ? v : int(v) !== null && (int(v) as number) >= 0 ? String(v) : null;
 const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -86,18 +107,21 @@ export function parseAvailability(v: unknown): ComboDay[] | null {
   const out: ComboDay[] = [];
   for (const raw of days) {
     const d = obj(raw);
+    const dayOffset = d ? int(d.day_offset) : null;
+    const eligible = d ? int(d.eligible_matches) : null;
+    const maxTeams = d ? int(d.max_teams) : null;
     if (
-      !d || !int(d.day_offset) || d.day_offset < 0 || d.day_offset > 9 ||
+      !d || dayOffset === null || dayOffset < 0 || dayOffset > 9 ||
       !str(d.day) || !DAY_RE.test(d.day) ||
-      !int(d.eligible_matches) || d.eligible_matches < 0 ||
-      !int(d.max_teams) || d.max_teams < 0 || d.max_teams > MAX_TEAMS
+      eligible === null || eligible < 0 ||
+      maxTeams === null || maxTeams < 0 || maxTeams > MAX_TEAMS
     ) continue;
     // A day the DB calls unsellable stays unsellable, whatever the count says.
     out.push({
-      day_offset: d.day_offset,
+      day_offset: dayOffset,
       day: d.day,
-      eligible_matches: d.eligible_matches,
-      max_teams: d.max_teams >= MIN_TEAMS ? d.max_teams : 0,
+      eligible_matches: eligible,
+      max_teams: maxTeams >= MIN_TEAMS ? maxTeams : 0,
     });
   }
   return out.sort((a, b) => a.day_offset - b.day_offset);
@@ -105,24 +129,28 @@ export function parseAvailability(v: unknown): ComboDay[] | null {
 
 function parseLeg(v: unknown): ComboLeg | null {
   const l = obj(v);
+  const eventId = l ? int(l.event_id) : null;
+  const selectionId = l ? int(l.selection_id) : null;
+  const odds = l ? num(l.odds) : null;
+  const probability = l ? num(l.probability) : null;
   if (
-    !l || !str(l.match_id) || !int(l.event_id) || !int(l.selection_id) ||
+    !l || !str(l.match_id) || eventId === null || selectionId === null ||
     !str(l.label) || typeof l.match_label !== "string" ||
     !str(l.kickoff_utc) || !Number.isFinite(Date.parse(l.kickoff_utc)) ||
-    !num(l.odds) || l.odds <= 1 ||
-    !num(l.probability) || l.probability <= 0 || l.probability > 1
+    odds === null || odds <= 1 ||
+    probability === null || probability <= 0 || probability > 1
   ) return null;
   return {
     match_id: l.match_id,
-    event_id: l.event_id,
-    selection_id: l.selection_id,
+    event_id: eventId,
+    selection_id: selectionId,
     label: l.label,
     match_label: l.match_label,
     kickoff_utc: l.kickoff_utc,
-    odds: l.odds,
-    probability: l.probability,
+    odds,
+    probability,
     key: str(l.key) ? l.key : null,
-    edge: num(l.edge) ? l.edge : null,
+    edge: num(l.edge),
     odds_read_at: str(l.odds_read_at) ? l.odds_read_at : null,
   };
 }
@@ -134,33 +162,39 @@ function parseLeg(v: unknown): ComboLeg | null {
  */
 export function parseCombo(v: unknown): Combo | null {
   const c = obj(v);
+  const id = c ? rowId(c.id) : null;
+  const teams = c ? int(c.teams) : null;
+  const totalOdds = c ? num(c.total_odds) : null;
+  const combined = c ? num(c.combined_probability) : null;
+  const expectedEdge = c ? num(c.expected_edge) : null;
+  const creditsSpent = c ? int(c.credits_spent) : null;
   if (
-    !c || !str(c.id) || !str(c.combo_day) || !DAY_RE.test(c.combo_day) ||
-    !int(c.teams) || c.teams < MIN_TEAMS || c.teams > MAX_TEAMS ||
+    !c || id === null || !str(c.combo_day) || !DAY_RE.test(c.combo_day) ||
+    teams === null || teams < MIN_TEAMS || teams > MAX_TEAMS ||
     !Array.isArray(c.legs) ||
-    !num(c.total_odds) || c.total_odds <= 1 ||
-    !num(c.combined_probability) || c.combined_probability <= 0 || c.combined_probability > 1 ||
-    !num(c.expected_edge) || !int(c.credits_spent) || c.credits_spent < 0 ||
+    totalOdds === null || totalOdds <= 1 ||
+    combined === null || combined <= 0 || combined > 1 ||
+    expectedEdge === null || creditsSpent === null || creditsSpent < 0 ||
     !str(c.first_kickoff) || !str(c.last_kickoff) || !str(c.created_at)
   ) return null;
   const legs = c.legs.map(parseLeg);
-  if (legs.length !== c.teams || legs.some((l) => l === null)) return null;
+  if (legs.length !== teams || legs.some((l) => l === null)) return null;
   return {
-    id: c.id,
+    id,
     combo_day: c.combo_day,
-    teams: c.teams,
+    teams,
     legs: legs as ComboLeg[],
-    total_odds: c.total_odds,
-    combined_probability: c.combined_probability,
-    expected_edge: c.expected_edge,
-    credits_spent: c.credits_spent,
+    total_odds: totalOdds,
+    combined_probability: combined,
+    expected_edge: expectedEdge,
+    credits_spent: creditsSpent,
     first_kickoff: c.first_kickoff,
     last_kickoff: c.last_kickoff,
     started: c.started === true,
     created_at: c.created_at,
-    day_offset: int(c.day_offset) ? c.day_offset : null,
-    charged: int(c.charged) ? c.charged : null,
-    balance: int(c.balance) ? c.balance : null,
+    day_offset: int(c.day_offset),
+    charged: int(c.charged),
+    balance: int(c.balance),
     already_owned: c.already_owned === true,
   };
 }

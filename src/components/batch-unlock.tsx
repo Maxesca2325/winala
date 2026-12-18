@@ -21,7 +21,7 @@ import {
  * There is no batch RPC, so this sends unlock_match once per closed match,
  * in kickoff order, and says exactly what came back — see
  * lib/batch-unlock-core for the sequence rules. The balance shown after is
- * always re-read from the profile, never computed here: on a slow
+ * always re-read from the database, never computed here: on a slow
  * connection only the database knows what was charged.
  */
 
@@ -84,7 +84,7 @@ export function BatchBar({
   onPending: (pending: boolean) => void;
   onDone: (report: BatchReport) => void;
 }) {
-  const { session, credits, setCredits } = useAuth();
+  const { session, credits, balance: split, refreshCredits } = useAuth();
   const [step, setStep] = useState<"idle" | "confirm" | "pending">("idle");
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const busy = useRef(false);
@@ -110,14 +110,9 @@ export function BatchBar({
       let balance: number | null = credits;
       if (s.paid > 0) {
         // The real balance, re-read: partial refusals and lost answers
-        // make any local arithmetic a guess.
-        const { data, error } = await sb()
-          .from("profiles")
-          .select("credits_balance")
-          .eq("id", session.user.id)
-          .maybeSingle();
-        balance = !error && typeof data?.credits_balance === "number" ? data.credits_balance : null;
-        if (balance !== null) setCredits(balance);
+        // make any local arithmetic a guess. refreshCredits reads the
+        // step-10 total (daily + permanent), old column until then.
+        balance = await refreshCredits();
       }
       onDone({ outcomes, balance, paid: s.paid > 0 });
     } finally {
@@ -187,7 +182,10 @@ export function BatchBar({
               Recharger
             </Link>
           </div>
-          <p className="text-xs text-text-3">Tu peux aussi décocher les matchs que tu veux laisser de côté.</p>
+          <p className="text-xs text-text-3">
+            Tu peux aussi décocher les matchs que tu veux laisser de côté.
+            {split !== null && " Tes 3 crédits gratuits reviennent à minuit, heure d'Haïti."}
+          </p>
         </div>
       ) : step === "confirm" ? (
         <div className="mt-3 space-y-2">

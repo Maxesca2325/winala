@@ -9,6 +9,9 @@ import { useBasket } from "@/lib/basket";
 import { useWallet } from "@/lib/demo-wallet";
 import { LIVE, useAuth, useCreditsOnFocus } from "@/lib/backend";
 
+// The header shows the TOTAL (daily + permanent): it is what every unlock
+// spends against, and two numbers in a phone header would say less, not
+// more. The split, with the midnight rule, lives on the credits page.
 function useBalance(): { credits: number | null; signedIn: boolean } {
   const demo = useWallet();
   const live = useAuth();

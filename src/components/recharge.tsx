@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check, ChevronLeft, Clock3, LoaderCircle, Smartphone } from "lucide-react";
+import { packLine } from "@/lib/credits-core";
 import { CREDIT_PACKS } from "@/lib/demo-data";
 import { confirmTx, createPendingTx, resetDemo, useWallet, type DemoTx } from "@/lib/demo-wallet";
 
@@ -68,7 +69,7 @@ export function Recharge() {
               <span className="flex-1">
                 <span className="block font-semibold">{p.name}</span>
                 <span className="block text-sm text-text-2">
-                  {p.credits} crédits · {Math.round(p.priceHtg / p.credits)} HTG le crédit
+                  {packLine(p.credits)}
                 </span>
               </span>
               <span className="font-display text-2xl">

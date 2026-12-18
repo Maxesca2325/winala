@@ -12,7 +12,7 @@ export function StartCta({ source }: { source: string }) {
         href="/connexion"
         className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-accent px-5 font-semibold text-on-accent transition-colors hover:bg-accent-press"
       >
-        Commencer · 3 crédits offerts <ArrowRight size={18} aria-hidden="true" />
+        Commencer · 3 crédits gratuits par jour <ArrowRight size={18} aria-hidden="true" />
       </Link>
       <Link
         href="/app"

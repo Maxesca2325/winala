@@ -51,7 +51,7 @@ function NotFound() {
 }
 
 function LiveMatch({ id, lot }: { id: string; lot: string[] }) {
-  const { session, ready, credits, setCredits } = useAuth();
+  const { session, ready, credits, balance, setCredits } = useAuth();
   const [card, setCard] = useState<MatchCard | null | undefined>(undefined);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
 
@@ -162,13 +162,14 @@ function LiveMatch({ id, lot }: { id: string; lot: string[] }) {
               href="/connexion"
               className="flex h-14 items-center justify-center rounded-xl bg-accent font-semibold text-on-accent hover:bg-accent-press"
             >
-              {card.is_free ? "Connecte-toi pour voir le prono offert" : "Connecte-toi pour débloquer (3 crédits offerts)"}
+              {card.is_free ? "Connecte-toi pour voir le prono offert" : "Connecte-toi pour débloquer (3 crédits gratuits par jour)"}
             </Link>
           ) : (
             <UnlockButton
               id={id}
               free={card.is_free}
               credits={credits ?? 0}
+              dailyKnown={balance !== null}
               onDone={(a) => {
                 setAnalysis(a);
                 if (typeof a.balance === "number") setCredits(a.balance);
@@ -186,11 +187,14 @@ function UnlockButton({
   id,
   free,
   credits,
+  dailyKnown,
   onDone,
 }: {
   id: string;
   free: boolean;
   credits: number;
+  /** my_balance() answered: the midnight rule may be promised on screen. */
+  dailyKnown: boolean;
   onDone: (a: Analysis) => void;
 }) {
   const [step, setStep] = useState<"idle" | "confirm" | "pending">("idle");
@@ -229,6 +233,11 @@ function UnlockButton({
             Recharger
           </Link>
         </div>
+        {dailyKnown && (
+          <p className="mt-2 text-xs leading-snug text-text-3">
+            Ou attends minuit, heure d&apos;Haïti : tes 3 crédits gratuits du jour reviennent.
+          </p>
+        )}
       </div>
     );
   }

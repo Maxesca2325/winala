@@ -60,7 +60,7 @@ export function WaitlistForm({ source = "landing", autoFocus = false }: { source
         </button>
       </div>
       <p id={`${id}-msg`} aria-live="polite" className={`mt-2 min-h-5 text-sm ${state.status === "error" ? "text-bad" : "text-text-3"}`}>
-        {state.status === "error" ? state.message : "3 crédits offerts à l'ouverture. Pas de spam."}
+        {state.status === "error" ? state.message : "3 crédits gratuits chaque jour à l'ouverture. Pas de spam."}
       </p>
     </form>
   );

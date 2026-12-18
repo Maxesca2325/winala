@@ -5,6 +5,7 @@ import { MatchHeader } from "@/components/match-header";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { StartCta } from "@/components/start-cta";
 import { TrackerTeaser } from "@/components/tracker-teaser";
+import { packLine } from "@/lib/credits-core";
 import { CREDIT_PACKS, DEMO_MATCHES, leagueById } from "@/lib/demo-data";
 import { confidenceOf } from "@/lib/model";
 
@@ -31,7 +32,7 @@ export default function Home() {
             </div>
             <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-2">
               <li className="flex items-center gap-1.5">
-                <Check size={15} className="text-good" aria-hidden="true" />1 match offert chaque jour
+                <Check size={15} className="text-good" aria-hidden="true" />3 crédits gratuits chaque jour
               </li>
               <li className="flex items-center gap-1.5">
                 <Check size={15} className="text-good" aria-hidden="true" />
@@ -70,7 +71,7 @@ export default function Home() {
               <h2 className="font-display text-4xl leading-none sm:text-5xl">Un crédit, une analyse complète.</h2>
               <p className="mt-4 text-lg text-text-2">
                 Sur chaque match, tu vois gratuitement l&apos;indice de confiance du modèle. Si le match t&apos;intéresse, un crédit débloque
-                les chiffres, les buts et le score exact. Et un match par jour est offert.
+                les chiffres, les buts et le score exact. Chaque jour, 3 crédits sont gratuits, et un match est offert.
               </p>
             </div>
 
@@ -134,12 +135,21 @@ export default function Home() {
               <div>
                 <h2 className="font-display text-4xl leading-none sm:text-5xl">Des crédits, pas d&apos;abonnement.</h2>
                 <p className="mt-4 text-lg text-text-2">
-                  Tu paies seulement les matchs qui t&apos;intéressent. 3 crédits offerts à l&apos;inscription, un match offert chaque jour.
+                  Tu paies seulement les matchs qui t&apos;intéressent. 3 crédits gratuits chaque jour — ils expirent à minuit, heure
+                  d&apos;Haïti, et sont dépensés en premier — plus un match offert. Les crédits achetés, eux, n&apos;expirent jamais.
                 </p>
                 <dl className="mt-6 space-y-3 text-[0.95rem]">
                   <div className="flex justify-between gap-4 border-b border-line pb-3">
                     <dt className="text-text-2">Analyse d&apos;un match</dt>
                     <dd className="font-semibold">1 crédit</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-line pb-3">
+                    <dt className="text-text-2">Combo de 2 à 10 équipes</dt>
+                    <dd className="font-semibold">3 à 11 crédits</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-line pb-3">
+                    <dt className="text-text-2">Crédits du jour</dt>
+                    <dd className="font-semibold">3 gratuits</dd>
                   </div>
                   <div className="flex justify-between gap-4 border-b border-line pb-3">
                     <dt className="text-text-2">Prono du jour</dt>
@@ -158,7 +168,7 @@ export default function Home() {
                       <div className="flex-1">
                         <div className="font-semibold">{p.name}</div>
                         <div className="text-sm text-text-2">
-                          {p.credits} crédits · {Math.round(p.priceHtg / p.credits)} HTG le crédit
+                          {packLine(p.credits)}
                         </div>
                       </div>
                       <div className="font-display text-3xl">
@@ -168,7 +178,10 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-sm text-text-2">Paiement par MonCash ou NatCash, en gourdes.</p>
+                <p className="mt-3 text-sm text-text-2">
+                  Paiement par MonCash ou NatCash, en gourdes, en cours d&apos;activation. Et si un ami s&apos;inscrit avec ton lien puis
+                  achète des crédits, tu reçois 20 % de ce qu&apos;il achète, jusqu&apos;à 15 crédits par ami — rien à l&apos;inscription.
+                </p>
               </div>
             </div>
           </div>
@@ -229,7 +242,7 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
             <div className="max-w-xl">
               <h2 className="font-display text-4xl leading-none sm:text-5xl">Sois là au premier match.</h2>
-              <p className="mt-4 text-lg text-text-2">Inscris-toi sur la liste. Tes 3 crédits t&apos;attendent à l&apos;ouverture.</p>
+              <p className="mt-4 text-lg text-text-2">Inscris-toi : 3 crédits gratuits chaque jour, qui reviennent le lendemain.</p>
               <div className="mt-6">
                 <StartCta source="footer" />
               </div>
@@ -273,6 +286,10 @@ const FAQ: [string, string][] = [
   [
     "Le score exact, c'est fiable ?",
     "C'est le marché le plus difficile. Même le score le plus probable n'arrive qu'environ 1 fois sur 8. On l'affiche avec son pourcentage pour que tu mises prudemment.",
+  ],
+  [
+    "Les crédits gratuits, ça marche comment ?",
+    "3 crédits chaque jour, dépensés en premier, qui expirent à minuit heure d'Haïti et reviennent le lendemain. Les crédits achetés n'expirent jamais. Un crédit débloque une analyse ; un combo coûte le nombre d'équipes plus un, de 3 crédits pour 2 équipes à 11 pour 10. Si un ami s'inscrit avec ton lien puis achète des crédits, tu reçois 20 % de ce qu'il achète, jusqu'à 15 crédits par ami au total. Rien à l'inscription, rien s'il n'achète pas.",
   ],
   [
     "Et si le match est reporté ?",

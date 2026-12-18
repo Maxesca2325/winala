@@ -2,6 +2,7 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useSyncExternalStore } from "react";
+import { parseBalance, parseReferrerStatus, sanitizeRefCode, type Balance } from "./credits-core";
 import type { Team } from "./demo-data";
 import type { ModelOutput } from "./model";
 
@@ -29,9 +30,12 @@ export function sb(): SupabaseClient {
 interface AuthState {
   ready: boolean;
   session: Session | null;
+  /** The total every screen spends against (daily + permanent). */
   credits: number | null;
+  /** Step 10 split, null while my_balance() does not exist yet (old balance). */
+  balance: Balance | null;
 }
-let auth: AuthState = { ready: !LIVE, session: null, credits: null };
+let auth: AuthState = { ready: !LIVE, session: null, credits: null, balance: null };
 const listeners = new Set<() => void>();
 const emit = (next: Partial<AuthState>) => {
   auth = { ...auth, ...next };
@@ -39,10 +43,81 @@ const emit = (next: Partial<AuthState>) => {
 };
 let started = false;
 
-async function loadCredits() {
-  if (!auth.session) return emit({ credits: null });
-  const { data } = await sb().from("profiles").select("credits_balance").eq("id", auth.session.user.id).maybeSingle();
-  emit({ credits: data?.credits_balance ?? 0 });
+/**
+ * The balance, re-read from the database: my_balance() when the step-10
+ * migration is in (3 free credits a day, expiring at midnight Haiti time
+ * and spent first, plus the credits that never expire), the old single
+ * credits_balance until then — a missing RPC must never break the app.
+ * Returns the total read, null when nothing could be read (the last known
+ * balance then stays on screen instead of a fake 0).
+ */
+async function loadCredits(): Promise<number | null> {
+  const userId = auth.session?.user.id;
+  if (!userId) {
+    emit({ credits: null, balance: null });
+    return null;
+  }
+  const still = () => auth.session?.user.id === userId; // session may change mid-read
+  const { data, error } = await sb().rpc("my_balance");
+  const balance = error ? null : parseBalance(data);
+  if (balance) {
+    if (still()) emit({ credits: balance.total, balance });
+    return balance.total;
+  }
+  const { data: profile, error: e } = await sb().from("profiles").select("credits_balance").eq("id", userId).maybeSingle();
+  if (e || typeof profile?.credits_balance !== "number") return null;
+  if (still()) emit({ credits: profile.credits_balance, balance: null });
+  return profile.credits_balance;
+}
+
+/* ───────── referral: the code a visitor arrived with ───────── */
+const REF_KEY = "winala-ref";
+
+/** ?ref= on arrival → localStorage, so it survives sign-up, Google and the
+ *  email round-trip on the same browser. Latest valid link wins; the
+ *  database alone decides whether it may still be attached. */
+export function captureRefFromUrl() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  const code = sanitizeRefCode(url.searchParams.get("ref"));
+  if (!url.searchParams.has("ref")) return;
+  if (code) {
+    try {
+      window.localStorage.setItem(REF_KEY, code);
+    } catch {
+      /* private mode: no referral, never a broken page */
+    }
+  }
+  url.searchParams.delete("ref"); // a clean address bar; hash (auth) untouched
+  window.history.replaceState(null, "", url);
+}
+
+let referrerBusy = false;
+/**
+ * Attach the pending code once a session exists, exactly once per definitive
+ * answer. Silent by design: OK, unknown code, own code, referrer already
+ * set, already purchased — none of it blocks or even interrupts the user,
+ * and no raw status is ever shown. A missing RPC or a dead network keeps
+ * the code for the next session instead of losing the friend's referral.
+ */
+export async function applyPendingReferrer() {
+  if (!LIVE || referrerBusy || !auth.session || typeof window === "undefined") return;
+  let code: string | null = null;
+  try {
+    code = sanitizeRefCode(window.localStorage.getItem(REF_KEY));
+  } catch {
+    return;
+  }
+  if (!code) return;
+  referrerBusy = true;
+  try {
+    const { data, error } = await sb().rpc("set_referrer", { p_code: code });
+    if (!error && parseReferrerStatus(data)) window.localStorage.removeItem(REF_KEY);
+  } catch {
+    /* kept for next time */
+  } finally {
+    referrerBusy = false;
+  }
 }
 
 function start() {
@@ -70,7 +145,17 @@ export function useAuth() {
     () => auth,
     () => auth,
   );
-  return { ...s, refreshCredits: loadCredits, setCredits: (c: number) => emit({ credits: c }) };
+  return {
+    ...s,
+    refreshCredits: loadCredits,
+    // unlock / buy_combo answer with the new TOTAL: show it at once, then
+    // re-read the daily/permanent split (only the database knows which
+    // bucket was spent — the daily credits go first).
+    setCredits: (c: number) => {
+      emit({ credits: c, balance: null });
+      void loadCredits();
+    },
+  };
 }
 
 /** Re-read the balance when the tab comes back (payment done on another app). */

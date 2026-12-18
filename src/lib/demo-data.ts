@@ -198,10 +198,14 @@ export const DEMO_MATCHES: DemoMatch[] = [
 
 export const demoMatchById = (id: string) => DEMO_MATCHES.find((m) => m.id === id);
 
+// Step 10 packs (Maxime): 100 HTG = 60 credits, 250 = 180, 500 = 420.
+// 1 credit = 1 analysis, combos teams + 1; purchased credits never expire.
+// Live, the credit_packs table is the authority — this mirrors it for the
+// landing and the demo, it never prices a real payment.
 export const CREDIT_PACKS = [
-  { id: "decouverte", name: "Découverte", credits: 5, priceHtg: 100 },
-  { id: "weekend", name: "Week-end", credits: 15, priceHtg: 250 },
-  { id: "pro", name: "Pro", credits: 40, priceHtg: 500 },
+  { id: "decouverte", name: "Découverte", credits: 60, priceHtg: 100 },
+  { id: "weekend", name: "Week-end", credits: 180, priceHtg: 250 },
+  { id: "pro", name: "Pro", credits: 420, priceHtg: 500 },
 ] as const;
 
 export const COST = { STANDARD: 1, DEEP: 2 } as const;

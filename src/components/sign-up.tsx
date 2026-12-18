@@ -173,8 +173,8 @@ export function SignUp() {
   // ───────── success screens ─────────
   if (done) {
     const map = {
-      "signed-in": ["Te voilà connecté.", "À la première connexion, 3 crédits t'attendent."],
-      "check-email": ["Vérifie ton email.", `On a envoyé un lien de confirmation à ${email}. Clique dessus pour activer ton compte et recevoir tes 3 crédits.`],
+      "signed-in": ["Te voilà connecté.", "Tes 3 crédits gratuits du jour t'attendent."],
+      "check-email": ["Vérifie ton email.", `On a envoyé un lien de confirmation à ${email}. Clique dessus pour activer ton compte et recevoir tes 3 crédits gratuits du jour.`],
       "reset-sent": ["Email envoyé.", `Un lien pour choisir un nouveau mot de passe est parti vers ${email}.`],
       "password-updated": ["Mot de passe changé.", "Tu peux maintenant te connecter."],
     } as const;

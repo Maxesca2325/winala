@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Clock3, LoaderCircle } from "lucide-react";
 import { errorText, sb, useAuth } from "@/lib/backend";
+import { packLine } from "@/lib/credits-core";
+import { ReferralCard } from "./referral";
 
 interface Pack {
   id: string;
@@ -29,7 +31,7 @@ const PROVIDERS: { id: Provider; name: string; hint: string }[] = [
 const name = (p: Provider) => (p === "MONCASH" ? "MonCash" : "NatCash");
 
 export function LiveRecharge() {
-  const { session, ready, credits, refreshCredits } = useAuth();
+  const { session, ready, credits, balance, refreshCredits } = useAuth();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [packId, setPackId] = useState("weekend");
@@ -61,7 +63,7 @@ export function LiveRecharge() {
   if (!session) {
     return (
       <div className="space-y-4 rounded-card border border-line bg-surface p-5">
-        <p>Connecte-toi pour voir ton solde et recharger. 3 crédits sont offerts à l&apos;inscription.</p>
+        <p>Connecte-toi pour voir ton solde et recharger. 3 crédits gratuits t&apos;attendent chaque jour.</p>
         <Link href="/connexion" className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-on-accent">
           Connexion
         </Link>
@@ -110,15 +112,46 @@ export function LiveRecharge() {
 
   return (
     <div className="space-y-5">
-      <section className="flex items-end justify-between rounded-card border border-line bg-surface p-4">
-        <div>
-          <h1 className="text-sm text-text-2">Ton solde</h1>
-          <p className="font-display text-5xl leading-none">
-            {credits ?? "…"}
-            <span className="ml-1.5 text-lg font-semibold text-text-2">crédit{(credits ?? 0) > 1 ? "s" : ""}</span>
+      <section className="rounded-card border border-line bg-surface p-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="text-sm text-text-2">Ton solde</h1>
+            <p className="font-display text-5xl leading-none">
+              {credits ?? "…"}
+              <span className="ml-1.5 text-lg font-semibold text-text-2">crédit{(credits ?? 0) > 1 ? "s" : ""}</span>
+            </p>
+          </div>
+          <p className="text-right text-xs text-text-3">
+            1 crédit = 1 analyse
+            <br />
+            combo = équipes + 1
           </p>
         </div>
-        <p className="text-right text-xs text-text-3">1 crédit = 1 analyse</p>
+        {/* Step 10 split, only when my_balance() answered: until the
+            migration is in, the old single balance is shown alone. */}
+        {balance && (
+          <dl className="mt-4 space-y-3 border-t border-line pt-3 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <div>
+                <dt className="font-semibold">Crédits du jour</dt>
+                <dd className="text-text-2">
+                  {balance.dailyAllowance ?? 3} gratuits chaque jour, dépensés en premier.{" "}
+                  {balance.daily > 0
+                    ? "Ceux qui restent expirent à minuit, heure d'Haïti."
+                    : "Utilisés pour aujourd'hui : les prochains arrivent à minuit, heure d'Haïti."}
+                </dd>
+              </div>
+              <dd className="font-display text-2xl">{balance.daily}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <div>
+                <dt className="font-semibold">Sans expiration</dt>
+                <dd className="text-text-2">Tes achats et ton parrainage. Ils ne périment pas.</dd>
+              </div>
+              <dd className="font-display text-2xl">{balance.permanent}</dd>
+            </div>
+          </dl>
+        )}
       </section>
 
       <fieldset>
@@ -135,7 +168,7 @@ export function LiveRecharge() {
               <span className="flex-1">
                 <span className="block font-semibold">{p.name}</span>
                 <span className="block text-sm text-text-2">
-                  {p.credits} crédits · {Math.round(Number(p.price_htg) / p.credits)} HTG le crédit
+                  {packLine(p.credits)}
                 </span>
               </span>
               <span className="font-display text-2xl">
@@ -177,6 +210,8 @@ export function LiveRecharge() {
         {provider && pack ? `Payer ${Number(pack.price_htg)} HTG` : "Choisis MonCash ou NatCash"}
       </button>
       {error && <p className="text-sm text-bad">{error}</p>}
+
+      <ReferralCard />
 
       {txs.length > 0 && (
         <section>

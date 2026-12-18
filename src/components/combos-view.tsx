@@ -48,7 +48,7 @@ type Avail =
 const creditsText = (n: number) => `${n} crédit${n > 1 ? "s" : ""}`;
 
 export function CombosView() {
-  const { session, ready, credits, setCredits, refreshCredits } = useAuth();
+  const { session, ready, credits, balance, setCredits, refreshCredits } = useAuth();
   const [attempt, setAttempt] = useState(0);
   const [avail, setAvail] = useState<Avail>({ state: "loading" });
   const [mine, setMine] = useState<Combo[] | null>(null);
@@ -141,18 +141,27 @@ export function CombosView() {
     setStep("idle");
     if (e) {
       setBuyError(comboErrorText(e));
-      if (e.message?.includes("COMBO_NOT_ENOUGH")) setAttempt((a) => a + 1); // counts moved: re-read them
-      if (e.message?.includes("INSUFFICIENT_CREDITS")) refreshCredits();
+      // A refusal debits nothing, but a lost answer might hide a committed
+      // purchase: re-read the balance and "Mes combos" either way, so the
+      // screen never shows a stale solde next to an invisible combo.
+      void refreshCredits();
+      setAttempt((a) => a + 1);
       return;
     }
     const combo = parseCombo(data);
     if (!combo) {
-      // Paid or not, never show a half-read combo: the frozen row is the truth.
-      setBuyError("Le combo n'a pas pu être lu correctement. S'il a été débloqué, il est dans « Mes combos » ci-dessous, sans second débit.");
+      // The RPC answered without error, so its transaction committed: the
+      // debit and the frozen row exist together (same transaction in SQL).
+      // Never show a half-read combo — re-read the balance and the row.
+      setBuyError(
+        "L'achat est passé côté serveur, mais sa réponse n'a pas pu être lue ici. Je relis ton solde et « Mes combos » ci-dessous : ton combo y est, sans second débit. Réappuyer pour le même jour et la même taille ne peut pas débiter deux fois.",
+      );
+      void refreshCredits();
       setAttempt((a) => a + 1);
       return;
     }
     if (combo.balance !== null) setCredits(combo.balance);
+    else void refreshCredits();
     setMine((m) => [combo, ...(m ?? []).filter((c) => c.id !== combo.id)]);
     open(combo);
   }
@@ -343,6 +352,7 @@ export function CombosView() {
                   </div>
                   <p className="mt-2 text-xs leading-snug text-text-3">
                     Ou choisis moins d&apos;équipes : un combo plus petit coûte moins cher et passe plus souvent.
+                    {balance !== null && " Tes 3 crédits gratuits reviennent aussi à minuit, heure d'Haïti."}
                   </p>
                 </div>
               ) : (

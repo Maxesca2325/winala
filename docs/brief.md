@@ -30,9 +30,11 @@ Tu construis **Winala**, une application web (PWA) de pronostics de **football**
 
 **Monétisation**
 - **Crédits uniquement** (pas d'abonnement en v1).
-- **3 crédits gratuits** à l'inscription (protection anti-multicompte).
-- Grille (HTG) : Découverte 5 cr / 100 · Week-end 15 cr / 250 · Pro 40 cr / 500.
-- Coût des actions : 1 crédit = analyse standard · 2 crédits = rapport Value Bet approfondi.
+- ~~3 crédits gratuits à l'inscription · Découverte 5 cr / 100 · Week-end 15 cr / 250 · Pro 40 cr / 500~~ **Remplacé à l'étape 10 (2026-12-17, Maxime) :**
+- **3 crédits gratuits chaque jour**, dépensés en premier, expirés à minuit heure d'Haïti. Les crédits achetés n'expirent jamais.
+- Grille (HTG) : Découverte **60 cr / 100** · Week-end **180 cr / 250** · Pro **420 cr / 500**. Ne jamais afficher un « HTG le crédit » arrondi (100/60 ≠ 2) : dire ce que le pack donne.
+- Coût des actions : 1 crédit = une analyse de match · combo = équipes + 1 (2 équipes = 3 cr … 10 = 11).
+- **Parrainage** : 20 % des crédits que le filleul **achète**, plafond **15 crédits par filleul** au total, rien à l'inscription.
 
 **Gratuit / acquisition**
 - **1 match par jour entièrement offert** (« prono du jour »), destiné à être relayé sur la page AyitiSport.
@@ -120,7 +122,7 @@ Le modèle n'est **pas encore validé** (backtest à faire, hors Claude Code). C
 
 ## 7. Écrans (UX)
 
-1. **Inscription** : téléphone +509 / email → 3 crédits gratuits.
+1. **Inscription** : téléphone +509 / email → 3 crédits gratuits chaque jour (étape 10).
 2. **Dashboard** : header fixe (solde + bouton **Recharger**), filtres (Aujourd'hui / Demain / Par ligue), liste des matchs (logos, heure locale, statut 🔒/🔓).
 3. **Match verrouillé** : match + indice de confiance flou (ex. « confiance élevée »), chiffres cachés.
 4. **Match débloqué** : 3 barres de probabilité (Domicile/Nul/Extérieur), BTTS, Over/Under 2.5, indice de confiance, **encart Value Bet** (seulement si réel et ligue calibrée), 3 arguments templatés, mention « analyse statistique, pas un score garanti ».

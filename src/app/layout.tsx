@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { RefCapture } from "@/components/ref-capture";
 import { ServiceWorker } from "@/components/service-worker";
 import { BASE_PATH } from "@/lib/base-path";
 import "./globals.css";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className={`${archivo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
+        <RefCapture />
         <ServiceWorker />
       </body>
     </html>

@@ -41,7 +41,7 @@ Puis dans le dashboard : activer l'auth téléphone (fournisseur SMS) et email.
 - **Match du jour** (`daily_free_match`) → analyse complète, 0 crédit.
 - **Match reporté / annulé** → un trigger rembourse automatiquement, une seule fois (`refunded_at`), et passe les lignes du tracker en `VOID`.
 - **Paiement idempotent** — `confirm_payment` refuse de créditer deux fois la même référence `WN-…` ou le même identifiant de transaction MonCash/NatCash (`UNIQUE(provider, external_ref)`). Le prix vient toujours du pack, jamais du client.
-- **3 crédits offerts une seule fois par numéro/email**, même si le compte est supprimé puis recréé (empreinte dans `signup_grants`).
+- **3 crédits d'inscription une seule fois par numéro/email** (empreinte dans `signup_grants`), plus **3 crédits gratuits chaque jour** expirés à minuit heure d'Haïti, dépensés en premier ; les crédits achetés n'expirent pas. Packs : 60/100 HTG, 180/250, 420/500. Parrainage : 20 % des crédits achetés par le filleul, plafond 15 par filleul, rien à l'inscription.
 - **Tracker honnête** — lignes écrites avant le coup d'envoi (sinon refusées), jamais modifiables ni supprimables, réglées une seule fois. Avant le match, la vue publique montre seulement une empreinte SHA-256 : le tracker gratuit ne divulgue pas un prono payant, et chacun peut vérifier après coup que rien n'a changé.
 - **Value bet** visible seulement en analyse DEEP et sur une ligue `calibrated = true`. Toutes les ligues démarrent à `false` : les passer à `true` seulement après le backtest.
 - **RLS partout.** Les clients lisent leurs propres lignes. Personne ne lit `model_predictions` directement ni n'écrit son solde. Les fonctions sensibles sont réservées au `service_role`.

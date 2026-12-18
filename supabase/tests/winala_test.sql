@@ -26,6 +26,11 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b2
 select pg_temp.check((select credits_balance from public.profiles where id = '00000000-0000-0000-0000-0000000000b2') = 0,
   'free credits granted once per identity (anti multi-account)');
 
+-- Step 10: spends now take the 3 free DAILY credits first. Zero the sign-up
+-- gift for user A so the unlock checks below read the daily pot alone
+-- (daily_credits_referral_test.sql covers the mixed pots).
+update public.profiles set credits_balance = 0 where id = '00000000-0000-0000-0000-00000000000a';
+
 -- Model output ---------------------------------------------------------------
 update public.leagues set calibrated = true where id = 'pl';
 select public.ingest_prediction(
@@ -51,8 +56,9 @@ select pg_temp.check((select count(*) from public.predictions_results where matc
 select pg_temp.check((select (public.ingest_prediction(
   jsonb_build_object('id', 'm1', 'league_id', 'pl', 'league_name', 'Premier League', 'home_team', 'Arsenal',
                      'away_team', 'Brentford', 'kickoff_time', (now() + interval '1 day')::text),
-  'STANDARD', '{"probabilities":{"home":0.1,"draw":0.1,"away":0.8}}'::jsonb) ->> 'stored')::boolean) = false,
-  'an analysed match is never recomputed');
+  'STANDARD', '{"probabilities":{"home":0.1,"draw":0.1,"away":0.8},
+                "value_bet":{"market":"Victoire Arsenal","edge_percent":4.7}}'::jsonb) ->> 'stored')::boolean) = false,
+  're-ingest is not new: tracker never rewritten (content itself is refreshed since ingest_upsert)');
 
 -- Unlock --------------------------------------------------------------------
 set role authenticated;
@@ -62,15 +68,15 @@ select pg_temp.check((select (public.unlock_match('m1', 'STANDARD') ->> 'charged
 select pg_temp.check((select (public.unlock_match('m1', 'STANDARD') ->> 'charged')::int) = 0, 'already unlocked costs 0');
 select pg_temp.check((select public.unlock_match('m1', 'STANDARD') #> '{content,value_bet}') = 'null'::jsonb,
   'value bet hidden in standard analysis');
-select pg_temp.check((select credits_balance from public.profiles) = 2, 'balance 2 after one paid unlock');
+select pg_temp.check((select daily_credits = 2 and credits_balance = 0 from public.profiles), 'daily 2 after one paid unlock (daily spent first)');
 
 select pg_temp.check((select (public.unlock_match('m1', 'DEEP') ->> 'charged')::int) = 1, 'upgrade to DEEP costs the difference');
 select pg_temp.check((select public.unlock_match('m1', 'DEEP') #>> '{content,value_bet,market}') = 'Victoire Arsenal',
   'value bet visible in DEEP on calibrated league');
-select pg_temp.check((select credits_balance from public.profiles) = 1, 'balance 1 after upgrade');
+select pg_temp.check((select daily_credits from public.profiles) = 1, 'daily 1 after upgrade');
 
 select pg_temp.check((select (public.unlock_match('m2', 'STANDARD') ->> 'charged')::int) = 1, 'second match costs 1');
-select pg_temp.check((select credits_balance from public.profiles) = 0, 'balance 0');
+select pg_temp.check((select daily_credits + credits_balance from public.profiles) = 0, 'total balance 0');
 do $$ begin
   perform public.unlock_match('m2', 'DEEP');
   raise exception 'FAILED: should refuse without credits';
@@ -111,21 +117,24 @@ select pg_temp.check((select public.confirm_payment(reference, 'MONCASH', 'MC-00
                       from public.transactions limit 1) = 'COMPLETED', 'payment confirmed');
 select pg_temp.check((select public.confirm_payment(reference, 'MONCASH', 'MC-001', 250) ->> 'status'
                       from public.transactions limit 1) = 'ALREADY_PROCESSED', 'webhook retry is idempotent');
-select pg_temp.check((select credits_balance from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = 15,
-  'credited exactly once (+15)');
+select pg_temp.check((select credits_balance from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = 180,
+  'credited exactly once (+180, weekend pack since step 10)');
 
 -- Refund ----------------------------------------------------------------------
 update public.matches set status = 'POSTPONED' where id = 'm1';
-select pg_temp.check((select credits_balance from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = 17,
-  'postponed match refunds the 2 credits spent');
+select pg_temp.check((select credits_balance = 180 and daily_credits = 2 from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+  'postponed match refunds the 2 credits spent, back into the daily pot they came from');
 update public.matches set status = 'SCHEDULED' where id = 'm1';
 update public.matches set status = 'CANCELLED' where id = 'm1';
-select pg_temp.check((select credits_balance from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = 17,
+select pg_temp.check((select credits_balance = 180 and daily_credits = 2 from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
   'refund happens once');
 select pg_temp.check((select count(*) from public.predictions_results where match_id = 'm1' and result = 'VOID') = 4,
   'tracker rows voided');
-select pg_temp.check((select sum(delta) from public.credit_ledger where user_id = '00000000-0000-0000-0000-00000000000a') = 17,
-  'ledger matches balance');
+-- +3 sign-up, -1-1-1 unlocks, +180 purchase, +2 refund. Since step 10 the
+-- daily grant/expiry is not ledgered (and this test zeroed the gift by
+-- hand), so the ledger is the journal of events, not a balance.
+select pg_temp.check((select sum(delta) from public.credit_ledger where user_id = '00000000-0000-0000-0000-00000000000a') = 182,
+  'ledger journals every spend, purchase and refund');
 
 -- Tracker integrity -------------------------------------------------------------
 do $$ begin

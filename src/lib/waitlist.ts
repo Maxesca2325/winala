@@ -24,7 +24,7 @@ export async function joinWaitlist(_prev: WaitlistState, form: FormData): Promis
     status: "ok",
     message:
       contact.kind === "phone"
-        ? `C'est noté. On t'écrit au ${contact.value} à l'ouverture, avec tes 3 crédits offerts.`
-        : "C'est noté. On t'écrit à l'ouverture, avec tes 3 crédits offerts.",
+        ? `C'est noté. On t'écrit au ${contact.value} à l'ouverture, avec tes 3 crédits gratuits chaque jour.`
+        : "C'est noté. On t'écrit à l'ouverture, avec tes 3 crédits gratuits chaque jour.",
   };
 }

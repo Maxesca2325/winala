@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { applyPendingReferrer, captureRefFromUrl, useAuth } from "@/lib/backend";
+import { REFERRAL_ENABLED } from "@/lib/features";
 
 /**
  * Step 10 referral, invisible: keep the ?ref= a visitor arrived with, then
@@ -14,11 +15,11 @@ export function RefCapture() {
   const userId = session?.user.id ?? null;
 
   useEffect(() => {
-    captureRefFromUrl();
+    if (REFERRAL_ENABLED) captureRefFromUrl();
   }, []);
 
   useEffect(() => {
-    if (userId) void applyPendingReferrer();
+    if (REFERRAL_ENABLED && userId) void applyPendingReferrer();
   }, [userId]);
 
   return null;

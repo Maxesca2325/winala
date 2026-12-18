@@ -6,6 +6,7 @@ import { BASE_PATH } from "@/lib/base-path";
 import { haitiDay, sb } from "@/lib/backend";
 import { isMissingRpc } from "@/lib/combo-core";
 import { parseReferral, referralExample, referralLink, whatsappShareUrl, type Referral } from "@/lib/credits-core";
+import { REFERRAL_ENABLED } from "@/lib/features";
 
 /**
  * Step 10 referral, on the credits page. The rules run in the database
@@ -24,6 +25,23 @@ const creditsText = (n: number) => `${n} crédit${n > 1 ? "s" : ""}`;
 const sinceText = (s: string) => haitiDay(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00Z` : s);
 
 export function ReferralCard() {
+  if (!REFERRAL_ENABLED) {
+    return (
+      <section className="rounded-card border border-line bg-surface p-4">
+        <h2 className="flex items-center gap-2 font-display text-lg">
+          <Users className="size-5 text-accent-ink" aria-hidden /> Parrainage
+        </h2>
+        <p className="mt-1 text-sm text-text-2">
+          Bientôt disponible. Le parrainage n&apos;est pas encore ouvert : aucun lien à partager pour
+          l&apos;instant, on te préviendra ici quand il démarrera.
+        </p>
+      </section>
+    );
+  }
+  return <ReferralCardActive />;
+}
+
+function ReferralCardActive() {
   const [s, setS] = useState<State>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);

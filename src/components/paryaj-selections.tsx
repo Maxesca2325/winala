@@ -35,11 +35,13 @@ export function ParyajSelections({
   home,
   away,
   paryaj,
+  compact = false,
 }: {
   matchId: string;
   home: string;
   away: string;
   paryaj: ParyajBlock;
+  compact?: boolean;
 }) {
   const legs = useBasket();
   const [notice, setNotice] = useState<string | null>(null);
@@ -89,8 +91,8 @@ export function ParyajSelections({
   }
 
   return (
-    <section id="betcode" className="scroll-mt-20 rounded-card border border-line bg-surface p-4" aria-label="Sélections Paryaj Lakay">
-      <h2 className="flex items-center gap-2 font-semibold">
+    <section id={compact ? undefined : "betcode"} className={compact ? "scroll-mt-20" : "scroll-mt-20 rounded-card border border-line bg-surface p-4"} aria-label="Sélections Paryaj Lakay">
+      {!compact && <><h2 className="flex items-center gap-2 font-semibold">
         <Ticket size={18} className="text-text-2" aria-hidden="true" /> Mon betcode, mon choix
       </h2>
       <p className="mt-1.5 text-sm leading-snug text-text-2">
@@ -107,7 +109,7 @@ export function ParyajSelections({
           <>Cotes Paryaj Lakay enregistrées avec l&apos;analyse.</>
         )}{" "}
         Elles peuvent avoir bougé depuis : elles sont revérifiées au moment de générer ton betcode.
-      </p>
+      </p></>}
 
       {notice && (
         <p role="status" className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm text-text-2">
@@ -167,7 +169,7 @@ export function ParyajSelections({
         </div>
       ))}
 
-      {legs.length > 0 && (
+      {!compact && legs.length > 0 && (
         <Link
           href="/app/ticket"
           className="mt-4 flex h-12 items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent hover:bg-accent-press"

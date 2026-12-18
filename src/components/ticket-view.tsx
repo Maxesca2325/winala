@@ -36,7 +36,7 @@ export function TicketView() {
           <p className="font-semibold">Ton betcode est vide.</p>
           <p className="mt-1.5 text-sm leading-snug text-text-2">
             {LIVE
-              ? "Débloquer une analyse ne remplit pas le betcode tout seul. Le geste exact : 1) ouvre une analyse, 2) touche le bouton « Ajouter une sélection à mon betcode », 3) touche « Ajouter à mon betcode » sur la sélection que tu choisis. Elle apparaît ici, avec le compteur sur l'onglet Betcode. Winala ne t'impose aucune sélection."
+              ? "Débloquer une analyse ne remplit pas le betcode tout seul. Le plus direct : ouvre « Mes analyses », touche « Choisir une sélection pour mon betcode » sous chaque équipe déjà analysée, choisis une sélection par match, puis « Générer mon betcode ». Elle apparaît ici, avec le compteur sur l'onglet Betcode. Winala ne t'impose aucune sélection."
               : "En mode démo il n'y a pas de vraies cotes : le betcode arrive avec les analyses réelles."}
           </p>
           <Link

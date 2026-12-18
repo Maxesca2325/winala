@@ -61,3 +61,18 @@ class Tickets(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SameHaitiDay(unittest.TestCase):
+    def test_today_only_in_haiti_not_utc(self):
+        from datetime import datetime, timezone
+        from winala_model.tickets import same_haiti_day
+        now = datetime(2026, 12, 18, 14, 32, tzinfo=timezone.utc)  # 09:32 Haiti
+        # Tonight 23:59 Haiti is tomorrow in UTC, still today for Winala.
+        self.assertTrue(same_haiti_day(datetime(2026, 12, 19, 4, 59, tzinfo=timezone.utc), now))
+        # Midnight Haiti belongs to tomorrow, never borrowed.
+        self.assertFalse(same_haiti_day(datetime(2026, 12, 19, 5, 0, tzinfo=timezone.utc), now))
+        # Milan tomorrow noon Haiti: the exact leg Maxime refused.
+        self.assertFalse(same_haiti_day(datetime(2026, 12, 19, 17, 0, tzinfo=timezone.utc), now))
+        # Already started today: out too.
+        self.assertFalse(same_haiti_day(datetime(2026, 12, 18, 14, 0, tzinfo=timezone.utc), now))

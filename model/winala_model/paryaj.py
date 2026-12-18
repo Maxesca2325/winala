@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sys
 import time
@@ -152,7 +153,10 @@ class Client:
                 if e.code < 500:
                     raise ParyajError("réponse HTTP inattendue", url, e.code) from e
                 last = e
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError,
+                    http.client.IncompleteRead, ConnectionError) as e:
+                # A body cut mid-stream (seen 2026-12-18) is a transient
+                # network fault, retried like the others, never a crash.
                 last = e
             time.sleep(2 * (attempt + 1))
         raise ParyajError(f"échec après 3 essais: {last}", url)

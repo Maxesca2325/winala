@@ -8,7 +8,11 @@ the free football-data.co.uk history already used by the backtest
 code is not rewritten here.
 
 Explicit rules, all enforced below, none hidden:
-- Matches: step-3 matched only, kickoff in (now, now + window_days].
+- Matches: step-3 matched only, kickoff after now AND on the same Haiti
+  calendar day as now (America/Port-au-Prince). Maxime, 2026-12-18:
+  "match kap jwe jodia selman" -- a free daily betcode never carries a
+  match from tomorrow. If the day itself has too few clean matches,
+  there is simply no ticket that day, logged, never forced.
 - Markets: 1X2, double chance, goals 1.5/2.5/3.5, BTTS. Nothing the model
   does not compute.
 - A selection is eligible only if 0.60 <= p <= 0.90, 1.12 <= odds <= 1.90
@@ -46,8 +50,9 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 XI = 0.0019
 BLEND = 0.7
@@ -55,6 +60,23 @@ MIN_P, MAX_P = 0.60, 0.90
 MIN_ODDS, MAX_ODDS = 1.12, 1.90
 MIN_EDGE, MAX_EDGE = -0.08, 0.02
 TARGETS = (2.0, 3.0)
+HAITI = ZoneInfo("America/Port-au-Prince")
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def haiti_day(dt: datetime):
+    """Calendar day in Haiti, the only day a daily ticket knows."""
+    return _aware(dt).astimezone(HAITI).date()
+
+
+def same_haiti_day(kickoff: datetime, now: datetime) -> bool:
+    """Not yet started, and played today in Haiti. A 23:59 Haiti kickoff
+    counts, a 00:00 kickoff tomorrow never does, whatever UTC says."""
+    kickoff, now = _aware(kickoff), _aware(now)
+    return kickoff > now and haiti_day(kickoff) == haiti_day(now)
 
 LABELS = {
     "1x2:1": "Victoire {home}", "1x2:x": "Match nul", "1x2:2": "Victoire {away}",
@@ -145,7 +167,7 @@ def make_tickets(pool: list[dict]) -> dict:
         t = build_ticket([c for c in pool if c["paryaj_event_id"] not in used], target)
         if t is None:
             missing.append({"target_odds": target,
-                            "reason": "aucune combinaison de 2 à 4 sélections éligibles dans la fourchette de cote"})
+                            "reason": "aucune combinaison de 2 à 4 sélections éligibles parmi les seuls matchs du jour même (Haïti) dans la fourchette de cote, aucun match de demain emprunté"})
         else:
             tickets.append(t)
             used |= {leg["paryaj_event_id"] for leg in t["legs"]}
@@ -184,7 +206,9 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
         provenance[lg]["fit_matches"] = fit.n_matches
         for m in rows:
             kickoff = datetime.fromisoformat(m["kickoff_utc"])
-            if not start < kickoff <= start + timedelta(days=window_days):
+            # window_days is kept for call compatibility only: it can
+            # never widen a daily ticket past today in Haiti.
+            if not same_haiti_day(kickoff, start):
                 continue
             in_window += 1
             sel = {s["key"]: s for s in m["selections"]}
@@ -201,7 +225,8 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
                 pool.append(best)
     return {
         "generated_at": start.isoformat(), "odds_read_at": paryaj.get("read_at"),
-        "window_days": window_days,
+        "window_days": window_days, "same_haiti_day_only": True,
+        "haiti_day": haiti_day(start).isoformat(),
         "model": "Dixon-Coles existant, xi=0.0019, ancrage 70% sur les cotes Paryaj Lakay 1X2 et +/-2,5 (marge retirée), comme le backtest",
         "history": {"source": "football-data.co.uk gratuit", "first_season_start": first_year, "leagues": provenance},
         "matches_matched": len(accepted), "matches_rejected": rejected,

@@ -10,8 +10,11 @@ One run does, in order:
   2. Publish today's tickets (~2.0 and ~3.0) if they do not exist yet:
      read Paryaj Lakay, fit the existing model on free history, build the
      tickets, generate the betcode (fresh-odds check, no bet placed), seal
-     in Supabase before kickoff. "No ticket today" is a normal, logged
-     outcome, never a forced ticket.
+     in Supabase before kickoff. Every leg is played the same Haiti day
+     (Maxime, 2026-12-18: "match kap jwe jodia selman"), checked again
+     here before any betcode. "No ticket today" is a normal, logged
+     outcome, never a forced ticket and never a match borrowed from
+     tomorrow.
 
 Idempotent: one ticket per Haiti day and target in the database, existing
 targets are skipped before any betcode is created, settlement only touches
@@ -116,6 +119,14 @@ def seal_payload(ticket_day: str, coded: dict) -> dict:
             "combined_probability": coded["combined_probability"],
             "legs": coded["legs"], "first_kickoff": kickoffs[0],
             "last_kickoff": kickoffs[-1]}
+
+
+def legs_all_on_day(legs: list[dict], ticket_day: str) -> bool:
+    """Last guard before a betcode exists: every leg kicks off on the
+    ticket's own Haiti calendar day."""
+    return bool(legs) and all(
+        datetime.fromisoformat(l["kickoff_utc"]).astimezone(HAITI).date().isoformat()
+        == ticket_day for l in legs)
 
 
 def missing_targets(existing: list[dict], ticket_day: str, targets=(2.0, 3.0)) -> list[float]:
@@ -300,6 +311,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     for ticket in analysis["tickets"]:
         if float(ticket["target_odds"]) not in todo:
+            continue
+        if not legs_all_on_day(ticket["legs"], day):
+            print(f"cible {ticket['target_odds']} : refusé proprement, un match "
+                  f"n'est pas du jour même ({day}, Haïti), aucun betcode créé")
             continue
         if args.dry_run:
             print(f"[dry-run] cible {ticket['target_odds']} cote {ticket['total_odds']} "

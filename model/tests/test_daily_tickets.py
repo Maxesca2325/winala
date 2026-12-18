@@ -115,3 +115,13 @@ class SupabaseQueryEncoding(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LegsAllOnDay(unittest.TestCase):
+    def test_guard_before_betcode(self):
+        from winala_model.daily_tickets import legs_all_on_day
+        today = leg(kickoff=datetime(2026, 12, 18, 19, 30, tzinfo=UTC))
+        tomorrow = leg(kickoff=datetime(2026, 12, 19, 17, 0, tzinfo=UTC))
+        self.assertTrue(legs_all_on_day([today], "2026-12-18"))
+        self.assertFalse(legs_all_on_day([today, tomorrow], "2026-12-18"))
+        self.assertFalse(legs_all_on_day([], "2026-12-18"))

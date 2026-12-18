@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ShieldAlert, Ticket, X } from "lucide-react";
 import { BetcodeBlock } from "./betcode-block";
+import { BetcodeHistory } from "./betcode-history";
 import { LIVE, haitiDay, haitiTime } from "@/lib/backend";
 import {
   MAX_LEGS,
@@ -123,6 +124,8 @@ export function TicketView() {
           <BetcodeBlock legs={legs} />
         </>
       )}
+
+      <BetcodeHistory />
 
       <p className="flex items-start gap-2 rounded-card border border-line bg-surface p-4 text-sm leading-snug text-text-2">
         <ShieldAlert size={17} className="mt-0.5 shrink-0 text-text-3" aria-hidden="true" />

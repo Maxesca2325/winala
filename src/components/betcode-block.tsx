@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Check, Copy, ExternalLink, LoaderCircle, Ticket } from "lucide-react";
 import { LIVE, sb, useAuth } from "@/lib/backend";
-import { legsSignature, totalOdds, type BasketLeg } from "@/lib/basket";
+import { combinedProbability, legsSignature, totalOdds, type BasketLeg } from "@/lib/basket";
 import { odds as fmtOdds } from "@/lib/model";
 
 /**
@@ -46,6 +46,7 @@ function safeLink(v: unknown): string | null {
 export function BetcodeBlock({
   legs,
   keptText = "Tes sélections sont conservées.",
+  source = "personnel",
   refusalHint = "Tes sélections sont conservées : retire ou remplace la sélection concernée, puis réessaie.",
 }: {
   legs: BasketLeg[];
@@ -53,6 +54,7 @@ export function BetcodeBlock({
   keptText?: string;
   /** What to do after a clean 409 refusal from the service. */
   refusalHint?: string;
+  source?: "personnel" | "combo";
 }) {
   const { session, ready } = useAuth();
   const [pending, setPending] = useState(false);
@@ -106,6 +108,15 @@ export function BetcodeBlock({
         );
         return;
       }
+      // History in the database (own rows, RLS): a lost phone keeps it.
+      // Best effort — a missing table (SQL not pasted yet) never hides the code.
+      const uid = data.session?.user?.id;
+      if (uid) sb().from("user_betcodes").insert({
+        user_id: uid, code, source, legs: snapshot,
+        total_odds: typeof body.total_odds === "number" ? body.total_odds : totalOdds(snapshot),
+        combined_probability: Math.round(combinedProbability(snapshot) * 10000) / 10000,
+        link: safeLink(body.link),
+      }).then(() => window.dispatchEvent(new Event("winala-betcode-saved")));
       setBetcode({
         code,
         link: safeLink(body.link) ?? "",

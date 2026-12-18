@@ -567,6 +567,7 @@ function ComboDetail({ combo: c }: { combo: Combo }) {
         <BetcodeBlock
           key={c.id}
           legs={c.legs}
+          source="combo"
           keptText="Ton combo reste dans « Mes combos »."
           refusalHint="Aucun crédit de plus n'a été débité. Si un match a commencé ou si une sélection a disparu chez Paryaj Lakay, ce combo ne peut plus être joué tel quel ; il reste dans « Mes combos »."
         />

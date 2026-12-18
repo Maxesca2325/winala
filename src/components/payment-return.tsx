@@ -26,30 +26,44 @@ export function PaymentReturn() {
     if (!p) return;
     started.current = true;
     let alive = true;
-    const delays = [0, 4000, 8000, 15000, 30000, 60000];
+    // The database row is the truth, the local reference only a hint:
+    // nothing is shown until the row itself says PENDING, and a closed
+    // row (FAILED, COMPLETED, refused by the owner) erases the local
+    // reference for good, so the banner can never resurrect on reload.
+    const closed = async (status: string) => {
+      forgetPending();
+      setPending(null);
+      if (status === "COMPLETED") await refreshCredits();
+    };
     (async () => {
-      setPending(p);
-      for (const delay of delays) {
-        if (delay) await new Promise((r) => setTimeout(r, delay));
+      let round = 0;
+      while (alive) {
+        const { data: tx, error } = await sb()
+          .from("transactions")
+          .select("status")
+          .eq("reference", p.reference)
+          .maybeSingle();
         if (!alive) return;
-        const { data } = await sb().auth.getSession();
-        const token = data.session?.access_token;
-        if (!token) return;
-        const answer = await verifyPayment(p.reference, token);
-        if (!alive || !answer) continue;
-        if (answer.status === "COMPLETED") {
-          forgetPending();
-          setState("COMPLETED");
-          await refreshCredits();
-          return;
+        if (!error) {
+          if (!tx) return closed("FAILED");
+          if (tx.status !== "PENDING") return closed(tx.status);
+          setPending(p);
+          setState("PENDING");
         }
-        if (answer.status === "FAILED") {
-          forgetPending();
-          setState("FAILED");
-          return;
+        // Still pending in base: early on, also ask the server, whose
+        // Tranzak verify recovers a lost webhook.
+        if (round < 6) {
+          const { data } = await sb().auth.getSession();
+          const token = data.session?.access_token;
+          if (token) {
+            const answer = await verifyPayment(p.reference, token);
+            if (!alive) return;
+            if (answer && answer.status !== "PENDING") return closed(answer.status);
+            if (answer?.needs_review) setState("review");
+          }
         }
-        setState(answer.needs_review ? "review" : "PENDING");
-        if (answer.needs_review) return;
+        round += 1;
+        await new Promise((r) => setTimeout(r, round < 6 ? [4000, 8000, 15000, 30000, 60000][round - 1] ?? 30000 : 30000));
       }
     })();
     return () => {

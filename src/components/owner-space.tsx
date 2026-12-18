@@ -102,7 +102,16 @@ export function OwnerSpace() {
     setMessage(null);
     const { data: out, error } = await fn();
     setBusy(false);
-    if (error) return setMessage("Refusé : " + error.message);
+    if (error) {
+      // Never the word "Refusé" here: an error means nothing was written,
+      // and Maxime must not read it as a payment refused.
+      const missing = /PGRST202|Could not find the function|does not exist|schema cache/i.test(error.message);
+      return setMessage(
+        missing
+          ? "Rien n'a été fait : cette action n'existe pas encore en base, son SQL reste à coller dans Supabase. Le paiement est toujours en cours, pas refusé."
+          : "Rien n'a été fait, erreur en base : " + error.message,
+      );
+    }
     setMessage(ok(out as never));
     load();
   }

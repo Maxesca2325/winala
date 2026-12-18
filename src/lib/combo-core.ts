@@ -216,9 +216,12 @@ export function clampTeams(teams: number, maxTeams: number): number {
   return Math.min(Math.max(teams, MIN_TEAMS), maxTeams);
 }
 
-/** One combo per day and size (DB rule): the one already owned, if any. */
+/** Combos of this day and size already bought (each next one uses other matches). */
 export function findOwned(combos: Combo[], day: string, teams: number): Combo | null {
   return combos.find((c) => c.combo_day === day && c.teams === teams) ?? null;
+}
+export function countOwned(combos: Combo[], day: string, teams: number): number {
+  return combos.filter((c) => c.combo_day === day && c.teams === teams).length;
 }
 
 /* ───────── RPC errors ───────── */
@@ -251,6 +254,10 @@ export function comboErrorText(e: RpcError | null | undefined): string {
   const msg = e?.message ?? "";
   if (isMissingRpc(e))
     return "Les combos ne sont pas encore activés côté serveur. Aucun crédit n'a été débité, réessaie plus tard.";
+  if (msg.includes("COMBO_NO_DIFFERENT")) {
+    const n = e ? detail(e, "remaining") : null;
+    return `Plus assez de matchs propres pour un combo différent de cette taille ce jour-là${n === null ? "" : ` : il ne reste que ${n} match${n > 1 ? "s" : ""} jamais utilisé${n > 1 ? "s" : ""} dans tes combos de cette taille`}. Winala ne te revend pas le même combo. Aucun crédit n'a été débité. Choisis moins d'équipes ou un autre jour.`;
+  }
   if (msg.includes("COMBO_NOT_ENOUGH")) {
     const n = e ? detail(e, "eligible") : null;
     return n === null

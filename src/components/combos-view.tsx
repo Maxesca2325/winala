@@ -16,7 +16,7 @@ import {
   dayLong,
   dayName,
   dayShort,
-  findOwned,
+  countOwned,
   firstAvailable,
   isMissingRpc,
   parseAvailability,
@@ -125,7 +125,7 @@ export function CombosView() {
   const day = days.find((d) => d.day_offset === offset && d.max_teams >= 2) ?? firstAvailable(days);
   const size = clampTeams(teams, day?.max_teams ?? 0);
   const price = comboPrice(size);
-  const owned = day && mine ? findOwned(mine, day.day, size) : null;
+  const ownedCount = day && mine ? countOwned(mine, day.day, size) : 0;
 
   async function buy() {
     if (busy.current || !day) return; // double tap on slow 3G: one request (the DB also debits once)
@@ -154,7 +154,7 @@ export function CombosView() {
       // debit and the frozen row exist together (same transaction in SQL).
       // Never show a half-read combo — re-read the balance and the row.
       setBuyError(
-        "L'achat est passé côté serveur, mais sa réponse n'a pas pu être lue ici. Je relis ton solde et « Mes combos » ci-dessous : ton combo y est, sans second débit. Réappuyer pour le même jour et la même taille ne peut pas débiter deux fois.",
+        "L'achat est passé côté serveur, mais sa réponse n'a pas pu être lue ici. Je relis ton solde et « Mes combos » ci-dessous : ton combo y est, sans second débit. Ne réappuie pas tout de suite : vérifie d'abord « Mes combos ».",
       );
       void refreshCredits();
       setAttempt((a) => a + 1);
@@ -306,9 +306,19 @@ export function CombosView() {
               <p className="px-1 text-sm text-text-2" aria-live="polite">
                 Combo de <strong className="text-text">{size} équipes</strong> ·{" "}
                 <span className="capitalize">{dayName(day.day_offset, day.day)}</span> ·{" "}
-                <strong className="text-text">{owned ? "déjà débloqué, 0 crédit" : creditsText(price)}</strong>
+                <strong className="text-text">{creditsText(price)}</strong>
                 {session && credits !== null && <> · ton solde : {creditsText(credits)}</>}
               </p>
+
+              {ownedCount > 0 && (
+                <p className="rounded-card border border-line bg-surface p-4 text-sm leading-snug text-text-2">
+                  Tu as déjà <strong className="text-text">{ownedCount} combo{ownedCount > 1 ? "s" : ""} de {size}</strong> ce
+                  jour-là, dans « Mes combos » plus bas. Le prochain sera composé{" "}
+                  <strong className="text-text">d&apos;autres matchs, jamais le même</strong> — et forcément un peu moins fort
+                  que le premier, puisque les meilleures sélections sont déjà prises. S&apos;il ne reste pas assez de matchs
+                  propres, rien n&apos;est débité.
+                </p>
+              )}
 
               {buyError && (
                 <p role="alert" className="rounded-card border border-line bg-surface p-4 text-sm text-bad">
@@ -316,15 +326,7 @@ export function CombosView() {
                 </p>
               )}
 
-              {owned ? (
-                <button
-                  type="button"
-                  onClick={() => open({ ...owned, already_owned: true, charged: 0 })}
-                  className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 font-semibold text-on-accent hover:bg-accent-press"
-                >
-                  <LockOpen size={18} aria-hidden="true" /> Déjà débloqué — revoir mon combo
-                </button>
-              ) : ready && !session ? (
+              {ready && !session ? (
                 <>
                   <Link
                     href="/connexion"
@@ -376,7 +378,7 @@ export function CombosView() {
                             ? "Chargement du solde…"
                             : step === "confirm"
                               ? "Confirmer le débit"
-                              : `Débloquer le combo de ${size}`}
+                              : ownedCount > 0 ? `Générer un autre combo de ${size}` : `Débloquer le combo de ${size}`}
                       </span>
                       <span className="font-display text-lg">{price} cr</span>
                     </button>
@@ -392,9 +394,9 @@ export function CombosView() {
                   </div>
                   {step === "confirm" && credits !== null && (
                     <p className="mt-2 px-1 text-sm leading-snug text-text-2">
-                      {creditsText(price)} seront débités une seule fois. Solde après : {credits - price}. Un seul
-                      combo par jour et par taille : tu pourras le revoir gratuitement, même après les matchs. Si le
-                      jour n&apos;a plus assez de matchs, rien n&apos;est débité.
+                      {creditsText(price)} seront débités pour ce combo. Solde après : {credits - price}. Tu
+                      pourras le revoir gratuitement, même après les matchs, et en générer un autre différent si le jour
+                      a encore assez de matchs propres. Sinon, rien n&apos;est débité.
                     </p>
                   )}
                 </div>

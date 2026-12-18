@@ -7,6 +7,7 @@ import {
   clampTeams,
   comboErrorText,
   comboPrice,
+  countOwned,
   dayName,
   findOwned,
   firstAvailable,
@@ -184,4 +185,12 @@ test("variante chaînes (bigint/numeric en texte) : lue aussi, bornes gardées",
   assert.equal(parseCombo({ ...realBuy, total_odds: "0.5" }), null);
   assert.equal(parseCombo({ ...realBuy, id: null }), null);
   assert.equal(parseCombo({ ...realBuy, id: -3 }), null);
+});
+
+test("plusieurs combos même jour/taille : comptés, refus différent sans débit", () => {
+  const cs = parseCombos([realBuy, { ...realBuy, id: 2 }, { ...realBuy, id: 3, teams: 5, combo_day: "2026-12-19" }]);
+  assert.equal(countOwned(cs, "2026-12-18", 5), 2);
+  const t = comboErrorText({ message: "COMBO_NO_DIFFERENT", details: "remaining=3 requested=10" });
+  assert.match(t, /ne reste que 3 matchs/);
+  assert.match(t, /Aucun crédit n'a été débité/);
 });

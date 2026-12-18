@@ -41,8 +41,6 @@ export function LiveRecharge() {
   const [error, setError] = useState<string | null>(null);
   // null = asking the service; false = Tranzak keys not in Vercel yet.
   const [paymentsOn, setPaymentsOn] = useState<boolean | null>(null);
-  const [payerName, setPayerName] = useState("");
-  const [phone, setPhone] = useState("");
 
   useEffect(() => {
     sb()
@@ -86,24 +84,20 @@ export function LiveRecharge() {
 
   async function pay() {
     if (!provider || pending || !paymentsOn) return;
-    if (payerName.trim().length < 2) return setError("Écris le nom du compte qui paye.");
     setPending(true);
     setError(null);
     try {
       const { data } = await sb().auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Session expirée : reconnecte-toi pour recharger.");
-      // The server and the database decide the price; only the pack, the
-      // method and the payer identity Tranzak requires leave the browser.
+      // The server and the database decide the price, and the server
+      // derives the customer_name Tranzak requires from the signed-in
+      // account (Maxime, 2026-12-17: no payer form). Only the pack and
+      // the method leave the browser.
       const res = await fetch(TRANZAK_CREATE_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          pack_id: packId,
-          provider,
-          customer_name: payerName.trim(),
-          customer_phone: phone.trim() || undefined,
-        }),
+        body: JSON.stringify({ pack_id: packId, provider }),
         signal: AbortSignal.timeout(45_000),
       });
       const body = await res.json().catch(() => ({}));
@@ -223,30 +217,9 @@ export function LiveRecharge() {
       </fieldset>
 
       {paymentsOn && (
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold text-text-2">3. Le compte qui paye</legend>
-          <div className="space-y-2">
-            <input
-              type="text"
-              value={payerName}
-              onChange={(e) => setPayerName(e.target.value)}
-              placeholder="Nom complet du compte MonCash ou NatCash"
-              autoComplete="name"
-              className="h-12 w-full rounded-xl border border-line bg-surface px-4 outline-none focus:border-accent"
-            />
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Numéro de téléphone du compte (optionnel)"
-              autoComplete="tel"
-              className="h-12 w-full rounded-xl border border-line bg-surface px-4 outline-none focus:border-accent"
-            />
-          </div>
-          <p className="mt-2 text-xs text-text-3">
-            Tu payes sur la page sécurisée de Tranzak. Tes crédits arrivent dès la confirmation, en général en quelques secondes.
-          </p>
-        </fieldset>
+        <p className="text-xs text-text-3">
+          Tu payes sur la page sécurisée de Tranzak. Tes crédits arrivent dès la confirmation, en général en quelques secondes.
+        </p>
       )}
 
       {paymentsOn === false && (

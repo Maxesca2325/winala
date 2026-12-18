@@ -1,7 +1,9 @@
 // Start a real pack purchase. GET says only whether payments are switched
 // on (env present), so the app can show "en cours d'activation" instead of
-// a broken button. POST: signed-in Winala user, pack id + MonCash/NatCash +
-// the payer name Tranzak requires. The amount is never read from the
+// a broken button. POST: signed-in Winala user, pack id + MonCash/NatCash,
+// nothing else -- no payer form (Maxime, 2026-12-17): the customer_name
+// Tranzak requires is derived here from the account, and no phone is sent.
+// The amount is never read from the
 // browser: create_payment() in the database freezes price and credits from
 // credit_packs on a PENDING WN-XXXXXX row (called with the USER's JWT, so
 // auth.uid() and the 5-pending-per-hour guard apply), then this server asks
@@ -9,7 +11,7 @@
 // transaction id on it -- which is what lets a webhook carrying only
 // transaction_id + amount find its row. The API key never leaves Vercel.
 import {
-  METHODS, SUPABASE_PUBLISHABLE, SUPABASE_URL, cors, patchTransaction,
+  METHODS, SUPABASE_PUBLISHABLE, SUPABASE_URL, cors, customerNameOf, patchTransaction,
   parseTranzakPayload, paymentsEnabled, requireUser, tranzak,
 } from "../lib/tranzak.js";
 
@@ -29,13 +31,9 @@ export default async function handler(req, res) {
 
   const packId = String(req.body?.pack_id || "");
   const provider = String(req.body?.provider || "").toUpperCase();
-  const customerName = String(req.body?.customer_name || "").trim().slice(0, 80);
-  const phone = String(req.body?.customer_phone || "").replace(/[^\d+]/g, "").slice(0, 20);
+  const customerName = customerNameOf(user);
   if (!PACKS.includes(packId)) return res.status(400).json({ error: "Pack inconnu." });
   if (!METHODS[provider]) return res.status(400).json({ error: "Choisis MonCash ou NatCash." });
-  if (customerName.length < 2) return res.status(400).json({ error: "Écris le nom du compte qui paye." });
-  if (phone && phone.replace(/\D/g, "").length < 8)
-    return res.status(400).json({ error: "Ce numéro de téléphone semble incomplet." });
 
   // 1. The database row, with the user's own JWT: frozen price and credits.
   const created = await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_payment`, {
@@ -67,7 +65,6 @@ export default async function handler(req, res) {
         currency: "HTG",
         customer_name: customerName,
         ...(user.email ? { customer_email: user.email } : {}),
-        ...(phone ? { customer_phone: phone } : {}),
         description: `Winala, ${tx.credits_added} crédits (${tx.reference})`,
         reference: tx.reference,
         metadata: { reference: tx.reference, pack_id: tx.pack_id },

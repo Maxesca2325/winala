@@ -5,13 +5,13 @@
  * - Never touches POST (server actions, payments) or Next's RSC fetches,
  *   which Next.js retries itself (experimental.useOffline).
  */
-const VERSION = "winala-v1";
+const VERSION = "winala-v2";
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 // Works at the domain root and under a sub-path (GitHub Pages test build).
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 const OFFLINE = new URL(self.location.href).searchParams.get("offline") || `${BASE}/offline`;
-const PRECACHE = [OFFLINE, `${BASE}/icon-192.png`];
+const PRECACHE = [OFFLINE, `${BASE}/icon-192.png`, `${BASE}/manifest.webmanifest`];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(PAGES).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

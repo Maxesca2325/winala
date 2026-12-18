@@ -59,6 +59,24 @@ export async function requireUser(req) {
   return user?.id ? { ...user, token } : null;
 }
 
+/**
+ * The customer_name Tranzak requires, derived server-side from the
+ * signed-in account -- Maxime removed the payer form on 2026-12-17, and
+ * the profiles table holds no name. Auth metadata name first, else the
+ * part of the email before @ (separators read as spaces), else a plain
+ * fallback. Never the browser's word, never a phone number.
+ */
+export function customerNameOf(user) {
+  const meta = user?.user_metadata || {};
+  for (const v of [meta.full_name, meta.name, meta.display_name]) {
+    const n = String(v || "").trim().replace(/\s+/g, " ");
+    if (n.length >= 2) return n.slice(0, 80);
+  }
+  const local = String(user?.email || "").split("@")[0]
+    .replace(/[._+\-]+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "").trim().replace(/\s+/g, " ");
+  return local.length >= 2 ? local.slice(0, 80) : "Client Winala";
+}
+
 const serviceHeaders = () => ({
   apikey: env().serviceRole,
   Authorization: `Bearer ${env().serviceRole}`,

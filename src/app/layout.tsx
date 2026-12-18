@@ -26,6 +26,12 @@ export const metadata: Metadata = {
   // Static file with relative URLs: works at the domain root and under a sub-path.
   manifest: `${BASE_PATH}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: "Winala", statusBarStyle: "black-translucent" },
+  // Without this link an installed copy gets a screenshot instead of the
+  // Winala icon on some phones (the 180px file existed, undeclared).
+  icons: {
+    icon: [{ url: `${BASE_PATH}/icon.svg`, type: "image/svg+xml" }],
+    apple: [{ url: `${BASE_PATH}/apple-touch-icon.png`, sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     type: "website",
     locale: "fr_HT",
@@ -51,6 +57,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${archivo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        {/* The browser can offer installation before React hydrates; keep
+            the event so the install invite's button can trigger it. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__winalaInstallPrompt=e;window.dispatchEvent(new Event('winala-install-ready'));});",
+          }}
+        />
         {children}
         <RefCapture />
         <ServiceWorker />

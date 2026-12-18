@@ -12,19 +12,20 @@ const webhook = (await import("./api/tranzak-webhook.js")).default;
 const create = (await import("./api/tranzak-create.js")).default;
 const verify = (await import("./api/tranzak-verify.js")).default;
 
-let tx, confirms, tranzakCalls, tranzakAnswer;
+let tx, confirms, tranzakCalls, tranzakAnswer, authUser;
 beforeEach(() => {
   tx = { id: "1", user_id: "user-1", provider: "MONCASH", pack_id: "pro", amount: "500.00",
          currency: "HTG", credits_added: 420, status: "PENDING", reference: "WN-ABC123",
          external_ref: "tz-1", created_at: "2026-12-17T00:00:00Z" };
   confirms = []; tranzakCalls = [];
+  authUser = { id: "user-1", email: "jean.exemple@b.ht" };
   tranzakAnswer = { success: true, transaction_id: "tz-1", amount: "500.00", currency: "HTG",
                     status: "processing", payment_url: "https://pay.example/tz-1" };
   global.fetch = async (url, options = {}) => {
     const u = String(url);
     const json = (body, ok = true, status = 200) => ({ ok, status, json: async () => body });
     if (u.includes("/auth/v1/user"))
-      return options.headers.Authorization === "Bearer good" ? json({ id: "user-1", email: "a@b.ht" }) : json({}, false, 401);
+      return options.headers.Authorization === "Bearer good" ? json(authUser) : json({}, false, 401);
     if (u.includes("/rpc/create_payment")) return json({ ...tx, external_ref: null });
     if (u.includes("/rpc/confirm_payment")) {
       confirms.push(JSON.parse(options.body));
@@ -113,7 +114,9 @@ test("webhook: failure closes pending, never a completed row", async () => {
 
 test("create: price from the database row, key server-side, id stored, url returned", async () => {
   const r = res();
-  await create(postReq({ pack_id: "pro", provider: "MONCASH", customer_name: "Jean Exemple",
+  // No payer form (Maxime, 2026-12-17): even a forged name/phone in the
+  // body must be ignored -- name comes from the account, phone never sent.
+  await create(postReq({ pack_id: "pro", provider: "MONCASH", customer_name: "Forged Name",
                          customer_phone: "+509 3700 0000", amount: 1, price_htg: 1 }), r);
   assert.equal(r.code, 200);
   assert.equal(r.body.payment_url, "https://pay.example/tz-1");
@@ -122,22 +125,39 @@ test("create: price from the database row, key server-side, id stored, url retur
   assert.equal(sent.amount, 500); // the browser's 1 HTG was never read
   assert.equal(sent.payment_method, "moncash"); assert.equal(sent.currency, "HTG");
   assert.equal(sent.reference, "WN-ABC123"); assert.equal(sent.metadata.reference, "WN-ABC123");
+  assert.equal(sent.customer_name, "jean exemple"); // email local part, not the browser's word
+  assert.ok(!("customer_phone" in sent));
   assert.equal(tranzakCalls[0].options.headers["X-API-Key"], "test-key");
   assert.equal(tx.external_ref, "tz-1");
   assert.ok(!JSON.stringify(r.body).includes("test-key"));
 });
 
-test("create: auth, pack, provider and name are enforced; Tranzak refusal closes the row", async () => {
+test("create: auth, pack and provider are enforced; Tranzak refusal closes the row", async () => {
   let r = res(); await create(postReq({ pack_id: "pro", provider: "MONCASH", customer_name: "Jean" }, "bad"), r);
   assert.equal(r.code, 401);
   for (const body of [
     { pack_id: "free", provider: "MONCASH", customer_name: "Jean" },
     { pack_id: "pro", provider: "CARD", customer_name: "Jean" },
-    { pack_id: "pro", provider: "MONCASH", customer_name: "" },
   ]) { r = res(); await create(postReq(body), r); assert.equal(r.code, 400); }
   tranzakAnswer = { success: false, __ok: false, __status: 422 };
   r = res(); await create(postReq({ pack_id: "pro", provider: "MONCASH", customer_name: "Jean Exemple" }), r);
   assert.equal(r.code, 502); assert.equal(tx.status, "FAILED");
+});
+
+test("create: customer_name from auth metadata, else email, else fallback; no form needed", async () => {
+  for (const [user, expected] of [
+    [{ id: "user-1", email: "x@b.ht", user_metadata: { full_name: "  Marie   Exemple " } }, "Marie Exemple"],
+    [{ id: "user-1", email: "max_509@b.ht" }, "max 509"],
+    [{ id: "user-1", email: "a@b.ht" }, "Client Winala"],
+    [{ id: "user-1" }, "Client Winala"],
+  ]) {
+    authUser = user; tranzakCalls = []; tx.status = "PENDING";
+    const r = res(); await create(postReq({ pack_id: "pro", provider: "NATCASH" }), r);
+    assert.equal(r.code, 200, JSON.stringify(user));
+    const sent = JSON.parse(tranzakCalls[0].options.body);
+    assert.equal(sent.customer_name, expected);
+    assert.ok(!("customer_phone" in sent));
+  }
 });
 
 test("verify: lost webhook recovered once; someone else's reference is 404", async () => {

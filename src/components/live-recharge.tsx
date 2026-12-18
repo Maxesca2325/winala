@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Clock3, LoaderCircle } from "lucide-react";
-import { errorText, sb, useAuth } from "@/lib/backend";
+import { LoaderCircle } from "lucide-react";
+import { sb, useAuth } from "@/lib/backend";
+import { rememberPending, TRANZAK_CREATE_URL } from "@/lib/payments";
 import { packLine } from "@/lib/credits-core";
 import { ReferralCard } from "./referral";
 
@@ -38,7 +39,10 @@ export function LiveRecharge() {
   const [provider, setProvider] = useState<Provider | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [current, setCurrent] = useState<Tx | null>(null);
+  // null = asking the service; false = Tranzak keys not in Vercel yet.
+  const [paymentsOn, setPaymentsOn] = useState<boolean | null>(null);
+  const [payerName, setPayerName] = useState("");
+  const [phone, setPhone] = useState("");
 
   useEffect(() => {
     sb()
@@ -46,6 +50,13 @@ export function LiveRecharge() {
       .select("id,name,credits,price_htg")
       .order("price_htg")
       .then(({ data }) => setPacks((data as Pack[]) ?? []));
+  }, []);
+
+  useEffect(() => {
+    fetch(TRANZAK_CREATE_URL, { signal: AbortSignal.timeout(15_000) })
+      .then((r) => r.json())
+      .then((b) => setPaymentsOn(b?.enabled === true))
+      .catch(() => setPaymentsOn(false));
   }, []);
 
   useEffect(() => {
@@ -57,7 +68,7 @@ export function LiveRecharge() {
       .limit(20)
       .then(({ data }) => setTxs((data as Tx[]) ?? []));
     refreshCredits();
-  }, [session, current, refreshCredits]);
+  }, [session, refreshCredits]);
 
   if (!ready) return <div className="h-40 animate-pulse rounded-card bg-surface" />;
   if (!session) {
@@ -74,40 +85,42 @@ export function LiveRecharge() {
   const pack = packs.find((p) => p.id === packId);
 
   async function pay() {
-    if (!provider || pending) return;
+    if (!provider || pending || !paymentsOn) return;
+    if (payerName.trim().length < 2) return setError("Écris le nom du compte qui paye.");
     setPending(true);
     setError(null);
-    const { data, error: e } = await sb().rpc("create_payment", { p_pack_id: packId, p_provider: provider });
-    setPending(false);
-    if (e || !data) return setError(errorText(e?.message));
-    setCurrent(data as Tx);
-  }
-
-  if (current) {
-    return (
-      <div className="space-y-4">
-        <section className="rounded-card border border-line bg-surface p-5">
-          <div className="flex items-center gap-2 text-warn">
-            <Clock3 size={18} aria-hidden="true" />
-            <span className="font-semibold">Paiement en attente</span>
-          </div>
-          <p className="mt-3 font-display text-4xl leading-none">
-            {Number(current.amount)} <span className="text-lg font-semibold text-text-2">HTG</span>
-          </p>
-          <p className="mt-1 text-sm text-text-2">
-            {current.credits_added} crédits via {name(current.provider)} · référence{" "}
-            <strong className="font-display text-base tracking-wide text-text">{current.reference}</strong>
-          </p>
-          <p className="mt-4 rounded-lg bg-surface-2 p-3 text-sm text-text-2">
-            Le paiement {name(current.provider)} en ligne est en cours d&apos;activation. Aucun argent n&apos;a été débité. Ta demande est
-            enregistrée : dès que le paiement sera ouvert, tu pourras la finaliser ici.
-          </p>
-        </section>
-        <button type="button" onClick={() => setCurrent(null)} className="w-full py-2 text-sm text-text-2 underline">
-          Retour aux crédits
-        </button>
-      </div>
-    );
+    try {
+      const { data } = await sb().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Session expirée : reconnecte-toi pour recharger.");
+      // The server and the database decide the price; only the pack, the
+      // method and the payer identity Tranzak requires leave the browser.
+      const res = await fetch(TRANZAK_CREATE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          pack_id: packId,
+          provider,
+          customer_name: payerName.trim(),
+          customer_phone: phone.trim() || undefined,
+        }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (body?.code === "PAYMENTS_NOT_ENABLED") setPaymentsOn(false);
+      if (!res.ok || !body?.payment_url)
+        throw new Error(body?.error || "La page de paiement n'a pas pu s'ouvrir. Aucun argent n'a été débité.");
+      rememberPending({
+        reference: body.reference,
+        amount: Number(body.amount),
+        credits: Number(body.credits_added),
+        provider: body.provider,
+      });
+      window.location.assign(body.payment_url);
+    } catch (e) {
+      setPending(false);
+      setError(e instanceof Error ? e.message : "La page de paiement n'a pas pu s'ouvrir. Aucun argent n'a été débité, réessaie.");
+    }
   }
 
   return (
@@ -209,14 +222,56 @@ export function LiveRecharge() {
         </div>
       </fieldset>
 
+      {paymentsOn && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-text-2">3. Le compte qui paye</legend>
+          <div className="space-y-2">
+            <input
+              type="text"
+              value={payerName}
+              onChange={(e) => setPayerName(e.target.value)}
+              placeholder="Nom complet du compte MonCash ou NatCash"
+              autoComplete="name"
+              className="h-12 w-full rounded-xl border border-line bg-surface px-4 outline-none focus:border-accent"
+            />
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Numéro de téléphone du compte (optionnel)"
+              autoComplete="tel"
+              className="h-12 w-full rounded-xl border border-line bg-surface px-4 outline-none focus:border-accent"
+            />
+          </div>
+          <p className="mt-2 text-xs text-text-3">
+            Tu payes sur la page sécurisée de Tranzak. Tes crédits arrivent dès la confirmation, en général en quelques secondes.
+          </p>
+        </fieldset>
+      )}
+
+      {paymentsOn === false && (
+        <p className="rounded-lg bg-surface-2 p-3 text-sm text-text-2">
+          Le paiement MonCash et NatCash en ligne est en cours d&apos;activation. Tes 3 crédits gratuits du jour restent disponibles,
+          et les packs ouvriront ici même, sans rien à installer.
+        </p>
+      )}
+
       <button
         type="button"
         onClick={pay}
-        disabled={!provider || pending || !pack}
+        disabled={!provider || pending || !pack || !paymentsOn}
         className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent transition-colors hover:bg-accent-press disabled:cursor-not-allowed disabled:opacity-50"
       >
         {pending && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
-        {provider && pack ? `Payer ${Number(pack.price_htg)} HTG` : "Choisis MonCash ou NatCash"}
+        {paymentsOn === null
+          ? "Vérification du paiement…"
+          : !paymentsOn
+            ? "Paiement en cours d'activation"
+            : pending
+              ? "Ouverture de la page de paiement…"
+              : provider && pack
+                ? `Payer ${Number(pack.price_htg)} HTG`
+                : "Choisis MonCash ou NatCash"}
       </button>
       {error && <p className="text-sm text-bad">{error}</p>}
 

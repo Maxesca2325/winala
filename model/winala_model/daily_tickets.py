@@ -227,16 +227,23 @@ class Supabase:
 def free_results(leagues: set[str]) -> list[dict]:
     from . import data
     from .team_matching import DIVISIONS
-    out = []
+    out, known = [], {}
     for lg in sorted(leagues):
         # Previous season too: a backlog that crosses 1 July must
         # still find its real results instead of being voided.
         h = data.load_history(DIVISIONS[lg], data.current_season_start() - 1)
+        known[lg] = set(h.HomeTeam) | set(h.AwayTeam)
         for _, r in h.iterrows():
             out.append({"league": lg, "home": r["HomeTeam"], "away": r["AwayTeam"],
                         "kickoff": r["kickoff"].to_pydatetime(),
                         "home_goals": int(r["FTHG"]), "away_goals": int(r["FTAG"])})
-    return out
+    # Fast source first (2026-12-19): football-data publishes a round
+    # days later, ESPN has the final score the same evening. Archive
+    # rows stay as fallback; find_score takes the first exact match.
+    from . import espn_results
+    fast = espn_results.recent_results(set(leagues), known)
+    print(f"RÉSULTATS : {len(fast)} scores récents ESPN, {len(out)} archive")
+    return fast + out
 
 
 def main(argv: list[str] | None = None) -> int:

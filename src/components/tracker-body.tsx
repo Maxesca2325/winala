@@ -36,7 +36,6 @@ const SEALED_SHOWN = 20;
 export function TrackerBody() {
   const [rows, setRows] = useState<TrackerRow[] | null>(LIVE ? null : []);
   const [market, setMarket] = useState<(typeof MARKETS)[number]>("Tous");
-  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     if (!LIVE) return;
@@ -60,16 +59,21 @@ export function TrackerBody() {
           kickoff: r.kickoff_time,
           published: r.published_at,
           commitment: r.commitment,
-          played: new Date(r.kickoff_time).getTime() <= now,
+          played: false,
           rows: [],
         };
         by.set(r.match_id, g);
       }
       g.rows.push(r);
     }
-    for (const g of by.values()) g.rows.sort((a, b) => MARKET_ORDER.indexOf(a.market) - MARKET_ORDER.indexOf(b.market));
+    for (const g of by.values()) {
+      g.rows.sort((a, b) => MARKET_ORDER.indexOf(a.market) - MARKET_ORDER.indexOf(b.market));
+      // Sealed until settled (Maxime 2026-12-19): kickoff alone never
+      // reveals a pick, or live viewers take the paid analysis free.
+      g.played = g.rows.length > 0 && g.rows.every((r) => r.result !== null);
+    }
     return [...by.values()];
-  }, [rows, market, now]);
+  }, [rows, market]);
 
   if (rows === null) return <div className="mt-8 h-24 animate-pulse rounded-card bg-surface" aria-label="Chargement" />;
 
@@ -119,10 +123,10 @@ export function TrackerBody() {
           {sealed.length > 0 && (
             <section className="mt-8">
               <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-text-2">
-                <Lock size={14} aria-hidden="true" /> Pronostics scellés · à venir
+                <Lock size={14} aria-hidden="true" /> Pronostics scellés
               </h2>
               <p className="mb-3 text-xs text-text-3">
-                Publiés et horodatés avant le coup d&apos;envoi. Les chiffres apparaissent, et le résultat, après le match.
+                Publiés et horodatés avant le coup d&apos;envoi. Rien n&apos;apparaît pendant le match : les chiffres et le résultat arrivent après le règlement.
               </p>
               <div className="space-y-2">
                 {sealed.slice(0, SEALED_SHOWN).map((g) => (
@@ -130,7 +134,7 @@ export function TrackerBody() {
                 ))}
               </div>
               {sealed.length > SEALED_SHOWN && (
-                <p className="mt-3 text-center text-sm text-text-3">+ {sealed.length - SEALED_SHOWN} autres matchs scellés à venir</p>
+                <p className="mt-3 text-center text-sm text-text-3">+ {sealed.length - SEALED_SHOWN} autres matchs scellés</p>
               )}
             </section>
           )}

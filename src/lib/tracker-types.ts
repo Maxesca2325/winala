@@ -2,7 +2,7 @@ export interface TrackerRow {
   id: string;
   match_id: string;
   market: string;
-  /** null until kickoff: only the hash commitment is public before the match. */
+  /** null until settled: only the hash commitment is public before and during the match. */
   predicted_pick: string | null;
   probability: number | null;
   commitment: string;

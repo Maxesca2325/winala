@@ -1,0 +1,4 @@
+:HL["/winala/_next/static/chunks/3g_gpnq66e8i4.css","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
+0:{"b":"Vb_H4jG5YGAQ67asl8ZO-","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

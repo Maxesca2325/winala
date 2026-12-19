@@ -1,0 +1,42 @@
+{
+  "name": "Winala — Analyses statistiques de football",
+  "short_name": "Winala",
+  "description": "Probabilités de match calculées par un modèle statistique. Historique public. Prix en HTG.",
+  "lang": "fr",
+  "id": "./app/",
+  "start_url": "./app/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0e12",
+  "theme_color": "#0c0e12",
+  "categories": [
+    "sports"
+  ],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://maxesca2325.github.io/winala/manifest.webmanifest"
+    }
+  ]
+}

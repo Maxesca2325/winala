@@ -1,0 +1,4 @@
+:HL["/winala/_next/static/chunks/3g_gpnq66e8i4.css","style"]
+:HL["/winala/_next/static/media/db545dba463279ae-s.p.1cp9-4nby68jc.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+1:[["children",{"s":"__PAGE__","h":160}]]
+0:{"b":"Vb_H4jG5YGAQ67asl8ZO-","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

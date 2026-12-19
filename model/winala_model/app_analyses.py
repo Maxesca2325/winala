@@ -68,9 +68,11 @@ def build_arguments(out: dict, home: str, away: str) -> list[str]:
     goals = (f"Plus de 2,5 buts dans {_pct(ou['confidence'])} des scénarios{suffix} : le modèle attend un match ouvert."
              if ou["prediction"] == "Over" else
              f"Moins de 2,5 buts dans {_pct(ou['confidence'])} des scénarios{suffix} : le modèle attend un match fermé.")
-    cs = out["markets"]["correct_score"]
+    cs = out["markets"].get("correct_score")
     third = (f"Score le plus probable : {cs['prediction']} ({_pct(cs['confidence'])}). "
-             f"Un score exact reste rare : environ 1 fois sur {max(2, round(1 / cs['confidence']))}.")
+             f"Un score exact reste rare : environ 1 fois sur {max(2, round(1 / cs['confidence']))}."
+             if cs else
+             "Pas de score exact fiable pour ce match : aucun score ne se détache assez, le modèle préfère ne pas en inventer un.")
     return [first, goals, third]
 
 

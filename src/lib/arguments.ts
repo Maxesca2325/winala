@@ -36,7 +36,8 @@ export function buildArguments(
     ou.prediction === "Over"
       ? `Plus de 2,5 buts dans ${pct(ou.confidence)} des scénarios${xg} : le modèle attend un match ouvert.`
       : `Moins de 2,5 buts dans ${pct(ou.confidence)} des scénarios${xg} : le modèle attend un match fermé.`;
-  const cs = m.markets.correct_score;
+  const csRaw = m.markets.correct_score;
+  const cs = csRaw && csRaw.confidence >= 0.18 ? csRaw : undefined;
   let third = cs
     ? `Score le plus probable : ${cs.prediction} (${pct(cs.confidence)}). Un score exact reste rare : environ 1 fois sur ${Math.max(2, Math.round(1 / cs.confidence))}.`
     : goals;

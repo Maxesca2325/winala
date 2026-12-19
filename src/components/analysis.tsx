@@ -327,7 +327,15 @@ export function AnalysisView({
         </section>
       )}
 
-      {prediction.markets.top_scores && prediction.markets.top_scores.length > 0 && (
+      {prediction.markets.top_scores && prediction.markets.top_scores.length > 0 && prediction.markets.top_scores[0].probability < 0.18 && (
+        <section className="rounded-card border border-line bg-surface p-4">
+          <h3 className="mb-1 text-sm font-semibold text-text-2">Score exact</h3>
+          <p className="text-sm text-text-2">
+            Pas de score exact fiable pour ce match. Aucun score ne se détache assez, le modèle préfère ne pas en inventer un.
+          </p>
+        </section>
+      )}
+      {prediction.markets.top_scores && prediction.markets.top_scores.length > 0 && prediction.markets.top_scores[0].probability >= 0.18 && (
         <section className="rounded-card border border-line bg-surface p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-text-2">Score exact</h3>

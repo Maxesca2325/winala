@@ -8,6 +8,15 @@ import math
 
 import numpy as np
 
+# Exact score only when the model is really confident (Maxime, 2026-12-19).
+# Backtest (4 leagues, 4,757 matches, blend 0.7): the most likely score
+# averages only ~12.4% predicted probability, so 12-14% is noise, a 1-1
+# stamped on every match. 18% is ~45% above that mean, roughly 1 time in
+# 5.5: rare, but a real signal. Below it, no correct_score pick at all,
+# so the tracker ingest (which keys on markets.correct_score) records
+# none. Past history is never rewritten.
+EXACT_SCORE_MIN = 0.18
+
 
 def markets_from_matrix(m: np.ndarray) -> dict:
     n = m.shape[0]
@@ -112,7 +121,8 @@ def model_output(match_id: str, home: str, away: str, mk: dict, vb: dict | None)
             "over_under_2_5": ou(mk["over25"]),
             "over_under_3_5": ou(mk["over35"]),
             "double_chance": dc,
-            "correct_score": {"prediction": cs["score"], "confidence": cs["probability"]},
+            **({"correct_score": {"prediction": cs["score"], "confidence": cs["probability"]}}
+               if cs["probability"] >= EXACT_SCORE_MIN else {}),
             "top_scores": mk["top_scores"],
         },
         "expected_goals": {"home": round(mk["exp_home"], 2), "away": round(mk["exp_away"], 2)},

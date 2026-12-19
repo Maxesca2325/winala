@@ -4,18 +4,23 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { LIVE, sb } from "@/lib/backend";
-import { summarize } from "@/lib/tracker-summary";
+import { summarize, summaryFromDb, type TrackerSummaryRow } from "@/lib/tracker-summary";
 import type { TrackerRow } from "@/lib/tracker-types";
 
 export function TrackerTeaser() {
   const [rows, setRows] = useState<TrackerRow[]>([]);
+  const [dbSummary, setDbSummary] = useState<TrackerSummaryRow[] | null>(null);
   useEffect(() => {
     if (!LIVE) return;
     sb()
       .rpc("get_public_tracker", { p_limit: 10000 })
       .then(({ data }) => setRows((data as TrackerRow[] | null) ?? []));
+    sb()
+      .rpc("get_public_tracker_summary")
+      .then(({ data, error }) => { if (!error && data) setDbSummary(data as TrackerSummaryRow[]); });
   }, []);
-  const s = summarize(rows.filter((r) => r.market === "1X2"));
+  const s = summaryFromDb(dbSummary, "1X2") ?? summarize(rows.filter((r) => r.market === "1X2"));
+  const published = summaryFromDb(dbSummary, "Tous")?.published ?? rows.length;
   return (
     <div className="rounded-card border border-line bg-surface">
       <div className="flex items-center justify-between border-b border-line px-4 py-3 text-sm">
@@ -37,7 +42,7 @@ export function TrackerTeaser() {
       <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
         <Clock3 className="text-text-3" size={22} aria-hidden="true" />
         <p className="font-semibold">
-          {s.settled === 0 ? "Aucun pronostic réglé pour l'instant." : `${rows.length} pronostics publiés avant les matchs.`}
+          {s.settled === 0 ? "Aucun pronostic réglé pour l'instant." : `${published} pronostics publiés avant les matchs.`}
         </p>
         <p className="max-w-xs text-sm text-text-2">
           {s.settled === 0

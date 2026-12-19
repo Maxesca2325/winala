@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock3, Lock, Minus, X } from "lucide-react";
 import { LIVE, sb } from "@/lib/backend";
-import { summarize } from "@/lib/tracker-summary";
+import { summarize, summaryFromDb, type TrackerSummaryRow } from "@/lib/tracker-summary";
 import type { TrackerRow } from "@/lib/tracker-types";
 
 const MARKETS = ["Tous", "1X2", "Plus/Moins 2,5", "BTTS", "Score exact"] as const;
@@ -36,12 +36,18 @@ const SEALED_SHOWN = 20;
 export function TrackerBody() {
   const [rows, setRows] = useState<TrackerRow[] | null>(LIVE ? null : []);
   const [market, setMarket] = useState<(typeof MARKETS)[number]>("Tous");
+  const [dbSummary, setDbSummary] = useState<TrackerSummaryRow[] | null>(null);
 
   useEffect(() => {
     if (!LIVE) return;
     sb()
       .rpc("get_public_tracker", { p_limit: 10000 })
       .then(({ data }) => setRows((data as TrackerRow[] | null) ?? []));
+    // Totals from the database; until that SQL is pasted this errors and
+    // the browser sum below stays as fallback, nothing breaks.
+    sb()
+      .rpc("get_public_tracker_summary")
+      .then(({ data, error }) => { if (!error && data) setDbSummary(data as TrackerSummaryRow[]); });
   }, []);
 
   const groups = useMemo<Group[]>(() => {
@@ -77,7 +83,8 @@ export function TrackerBody() {
 
   if (rows === null) return <div className="mt-8 h-24 animate-pulse rounded-card bg-surface" aria-label="Chargement" />;
 
-  const s = summarize(market === "Tous" ? rows : rows.filter((r) => r.market === market));
+  const s = summaryFromDb(dbSummary, market)
+    ?? summarize(market === "Tous" ? rows : rows.filter((r) => r.market === market));
   const played = groups.filter((g) => g.played).sort((a, b) => +new Date(b.kickoff) - +new Date(a.kickoff));
   const sealed = groups.filter((g) => !g.played).sort((a, b) => +new Date(a.kickoff) - +new Date(b.kickoff));
 

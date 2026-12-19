@@ -136,6 +136,21 @@ def legs_all_on_day(legs: list[dict], ticket_day: str) -> bool:
         == ticket_day for l in legs)
 
 
+def ticket_days(now: datetime) -> list[str]:
+    """Today, plus tomorrow from 15:00 Haiti (Maxime, 2026-12-19).
+
+    GitHub crons land 5-6 hours late, so the 06:30 Facebook betcode
+    cannot wait for a same-day run: the evening run seals tomorrow's
+    ticket too, tomorrow's legs only. 15:00 keeps a morning run from
+    sealing tomorrow on day-old odds; the Facebook task still
+    re-verifies the betcode and odds before posting."""
+    local = now.astimezone(HAITI)
+    days = [local.date().isoformat()]
+    if local.hour >= 15:
+        days.append((local.date() + timedelta(days=1)).isoformat())
+    return days
+
+
 def missing_targets(existing: list[dict], ticket_day: str, targets=(2.0, 3.0)) -> list[float]:
     have = {float(t["target_odds"]) for t in existing if str(t["ticket_day"]) == ticket_day}
     return [t for t in targets if t not in have]
@@ -293,8 +308,7 @@ def main(argv: list[str] | None = None) -> int:
               "aucune analyse ni ticket touchés")
         return 0
 
-    # 2. Today's tickets, only the targets still missing.
-    todo = missing_targets(existing, day)
+    # 2. Today's tickets, plus tomorrow's from 15:00 Haiti.
     from . import paryaj, tickets as factory
     from .betcode import BetcodeRefused, make_betcode
     client = paryaj.Client()
@@ -320,43 +334,46 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as e:
         print(f"ÉCHEC APP WINALA (analyses) : {e}", file=sys.stderr)
         return 4
-    if not todo:
-        print(f"{day} : tickets du jour déjà scellés (idempotent)")
-        return 0
-    analysis = factory.analyse(read, now, args.window_days, params=params)
-    print(f"modèle : {analysis['matches_matched']} appariés, "
-          f"{analysis['matches_with_eligible_selection']} sélections éligibles")
-    for m in analysis.get("no_ticket") or []:
-        print(f"cible {m['target_odds']} : pas de ticket, {m['reason']}")
-    if not analysis["tickets"]:
-        print(analysis.get("message") or "Pas de ticket aujourd'hui.")
-        return 0
-    for ticket in analysis["tickets"]:
-        if float(ticket["target_odds"]) not in todo:
+    from datetime import date as _date
+    for ticket_day in ticket_days(now):
+        todo = missing_targets(existing, ticket_day)
+        if not todo:
+            print(f"{ticket_day} : tickets déjà scellés (idempotent)")
             continue
-        if not legs_all_on_day(ticket["legs"], day):
-            print(f"cible {ticket['target_odds']} : refusé proprement, un match "
-                  f"n'est pas du jour même ({day}, Haïti), aucun betcode créé")
+        analysis = factory.analyse(read, now, args.window_days, params=params,
+                                   target_day=_date.fromisoformat(ticket_day))
+        print(f"{ticket_day} modèle : {analysis['matches_matched']} appariés, "
+              f"{analysis['matches_with_eligible_selection']} sélections éligibles")
+        for m in analysis.get("no_ticket") or []:
+            print(f"{ticket_day} cible {m['target_odds']} : pas de ticket, {m['reason']}")
+        if not analysis["tickets"]:
+            print(f"{ticket_day} : " + (analysis.get("message") or "pas de ticket propre, rien de forcé."))
             continue
-        if args.dry_run:
-            print(f"[dry-run] cible {ticket['target_odds']} cote {ticket['total_odds']} "
-                  f"p={ticket['combined_probability']}")
-            continue
-        try:
-            coded = make_betcode(client, ticket)
-        except (BetcodeRefused, paryaj.ParyajError) as e:
-            print(f"cible {ticket['target_odds']} : betcode refusé proprement, {e}")
-            continue
-        try:
-            answer = db.rpc("seal_paryaj_ticket", {"p_ticket": seal_payload(day, coded)})
-        except Exception as e:
-            print(f"ÉCHEC SUPABASE (scellement) : {e}", file=sys.stderr)
-            return 4
-        print(f"SCELLÉ {day} cible {coded['target_odds']} : BETCODE {coded['betcode']} "
-              f"cote {coded['total_odds']} probabilité vraie {coded['combined_probability']} "
-              f"-> {json.dumps(answer, ensure_ascii=False)}")
+        for ticket in analysis["tickets"]:
+            if float(ticket["target_odds"]) not in todo:
+                continue
+            if not legs_all_on_day(ticket["legs"], ticket_day):
+                print(f"{ticket_day} cible {ticket['target_odds']} : refusé proprement, "
+                      f"un match n'est pas de ce jour-là (Haïti), aucun betcode créé")
+                continue
+            if args.dry_run:
+                print(f"[dry-run] {ticket_day} cible {ticket['target_odds']} cote "
+                      f"{ticket['total_odds']} p={ticket['combined_probability']}")
+                continue
+            try:
+                coded = make_betcode(client, ticket)
+            except (BetcodeRefused, paryaj.ParyajError) as e:
+                print(f"{ticket_day} cible {ticket['target_odds']} : betcode refusé proprement, {e}")
+                continue
+            try:
+                answer = db.rpc("seal_paryaj_ticket", {"p_ticket": seal_payload(ticket_day, coded)})
+            except Exception as e:
+                print(f"ÉCHEC SUPABASE (scellement) : {e}", file=sys.stderr)
+                return 4
+            print(f"SCELLÉ {ticket_day} cible {coded['target_odds']} : BETCODE {coded['betcode']} "
+                  f"cote {coded['total_odds']} probabilité vraie {coded['combined_probability']} "
+                  f"-> {json.dumps(answer, ensure_ascii=False)}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

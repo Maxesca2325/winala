@@ -78,6 +78,14 @@ def same_haiti_day(kickoff: datetime, now: datetime) -> bool:
     kickoff, now = _aware(kickoff), _aware(now)
     return kickoff > now and haiti_day(kickoff) == haiti_day(now)
 
+
+def on_haiti_day(kickoff: datetime, now: datetime, day) -> bool:
+    """Not yet started, and played on that exact Haiti calendar day.
+    Used to seal tomorrow's ticket the evening before: every leg is
+    tomorrow's, never a mix, never a match borrowed from another day."""
+    kickoff, now = _aware(kickoff), _aware(now)
+    return kickoff > now and haiti_day(kickoff) == day
+
 LABELS = {
     "1x2:1": "Victoire {home}", "1x2:x": "Match nul", "1x2:2": "Victoire {away}",
     "dc:1x": "Double chance 1X", "dc:x2": "Double chance X2", "dc:12": "Double chance 12",
@@ -176,7 +184,7 @@ def make_tickets(pool: list[dict]) -> dict:
 
 
 def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
-            params: dict | None = None) -> dict:
+            params: dict | None = None, target_day=None) -> dict:
     """Fit the existing model per league on free history, anchor on Paryaj odds."""
     import pandas as pd
 
@@ -208,7 +216,7 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
             kickoff = datetime.fromisoformat(m["kickoff_utc"])
             # window_days is kept for call compatibility only: it can
             # never widen a daily ticket past today in Haiti.
-            if not same_haiti_day(kickoff, start):
+            if not on_haiti_day(kickoff, start, target_day or haiti_day(start)):
                 continue
             in_window += 1
             sel = {s["key"]: s for s in m["selections"]}
@@ -226,7 +234,7 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
     return {
         "generated_at": start.isoformat(), "odds_read_at": paryaj.get("read_at"),
         "window_days": window_days, "same_haiti_day_only": True,
-        "haiti_day": haiti_day(start).isoformat(),
+        "haiti_day": (target_day or haiti_day(start)).isoformat(),
         "model": "Dixon-Coles existant, xi=0.0019, ancrage 70% sur les cotes Paryaj Lakay 1X2 et +/-2,5 (marge retirée), comme le backtest",
         "history": {"source": "football-data.co.uk gratuit", "first_season_start": first_year, "leagues": provenance},
         "matches_matched": len(accepted), "matches_rejected": rejected,

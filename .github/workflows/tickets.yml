@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "17 14 * * *"
     - cron: "17 2 * * *"
+    - cron: "47 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -29,6 +30,11 @@ jobs:
           cache-dependency-path: model/requirements.txt
       - run: pip install -r requirements.txt
       - name: Tests (sans réseau)
+        if: github.event.schedule != '47 * * * *'
         run: python -m unittest discover -s tests -v
+      - name: Règlement seul (horaire)
+        if: github.event.schedule == '47 * * * *'
+        run: python -m winala_model.daily_tickets --settle-only
       - name: Règlement + tickets du jour (aucun pari placé)
+        if: github.event.schedule != '47 * * * *'
         run: python -m winala_model.daily_tickets

@@ -9,7 +9,10 @@ import { packLine } from "@/lib/credits-core";
 import { CREDIT_PACKS, DEMO_MATCHES, leagueById } from "@/lib/demo-data";
 import { confidenceOf } from "@/lib/model";
 
-const hero = DEMO_MATCHES[0];
+// Clear match first (Real Madrid, signals above the recommendation bar),
+// the tight one second (Napoli) as proof Winala also knows how to say no.
+// Both are labelled examples, never today's fixture. 2026-12-20.
+const hero = DEMO_MATCHES[2];
 const lockedExample = DEMO_MATCHES[3];
 
 export default function Home() {
@@ -48,10 +51,10 @@ export default function Home() {
           <div className="relative mx-auto w-full max-w-[25rem]">
             <div className="space-y-3 rounded-[22px] border border-line bg-bg p-3 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)]">
               <div className="flex items-center justify-between px-1 pt-1 text-xs text-text-2">
-                <span className="font-semibold text-accent-ink">Prono du jour · offert</span>
+                <span className="font-semibold text-accent-ink">Exemple d&apos;analyse</span>
                 <ExampleTag />
               </div>
-              <MatchHeader match={hero} />
+              <MatchHeader match={hero} example />
               <AnalysisView
                 prediction={hero.prediction}
                 home={hero.home}
@@ -100,6 +103,9 @@ export default function Home() {
                   deep={false}
                   demo
                 />
+                <p className="mt-3 text-sm text-text-2">
+                  Et quand rien ne se détache, Winala le dit aussi, comme sur cet exemple. Pas de signal forcé pour vendre un pari.
+                </p>
               </div>
             </div>
             <p className="mt-6">
@@ -259,7 +265,7 @@ function MatchRowPreview() {
   const m = lockedExample;
   return (
     <div className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3">
-      <span className="w-12 text-sm font-semibold text-text-2">{m.time}</span>
+      <span className="w-12 text-sm font-semibold text-text-2">Exemple</span>
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Crest team={m.home} size={20} />

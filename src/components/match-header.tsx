@@ -5,7 +5,7 @@ export function dayLabel(day: 0 | 1) {
   return day === 0 ? "Aujourd'hui" : "Demain";
 }
 
-export function MatchHeader({ match }: { match: DemoMatch }) {
+export function MatchHeader({ match, example = false }: { match: DemoMatch; example?: boolean }) {
   const league = leagueById(match.leagueId);
   const postponed = match.status === "POSTPONED" || match.status === "CANCELLED";
   return (
@@ -13,7 +13,9 @@ export function MatchHeader({ match }: { match: DemoMatch }) {
       <div className="mb-4 flex items-center justify-between text-xs text-text-2">
         <span className="font-semibold">{league.name}</span>
         <span>
-          {postponed ? (
+          {example ? (
+            <span>Exemple, pas un match du jour</span>
+          ) : postponed ? (
             <span className="font-semibold text-bad">{match.status === "POSTPONED" ? "Reporté" : "Annulé"}</span>
           ) : (
             <>

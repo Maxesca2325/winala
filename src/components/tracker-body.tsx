@@ -37,17 +37,21 @@ export function TrackerBody() {
   const [rows, setRows] = useState<TrackerRow[] | null>(LIVE ? null : []);
   const [market, setMarket] = useState<(typeof MARKETS)[number]>("Tous");
   const [dbSummary, setDbSummary] = useState<TrackerSummaryRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!LIVE) return;
     const load = () => {
-      const rows = sb()
-        .rpc("get_public_tracker", { p_limit: 10000 })
-        .then(({ data }) => {
+      const rows = Promise.resolve(sb()
+        .rpc("get_public_tracker", { p_limit: 10000 }))
+        .then(({ data, error }) => {
+          // A failed load is not an empty history: never show fake zeros.
+          if (error) { setFailed(true); return []; }
           const list = (data as TrackerRow[] | null) ?? [];
           setRows(list);
           return list;
-        });
+        })
+        .catch(() => { setFailed(true); return []; });
       // Totals from the database; until that SQL is pasted this errors and
       // the browser sum below stays as fallback, nothing breaks.
       sb()
@@ -105,6 +109,15 @@ export function TrackerBody() {
     return [...by.values()];
   }, [rows, market]);
 
+  if (failed && rows === null) {
+    return (
+      <div className="mt-8 flex flex-col items-center gap-2 rounded-card border border-dashed border-line px-6 py-12 text-center">
+        <Clock3 className="text-text-3" size={24} aria-hidden="true" />
+        <p className="font-semibold">L&apos;historique n&apos;a pas pu se charger.</p>
+        <p className="max-w-xs text-sm text-text-2">Connexion trop faible pour l&apos;instant. Aucun chiffre inventé en attendant, réessaie dans un moment.</p>
+      </div>
+    );
+  }
   if (rows === null) return <div className="mt-8 h-24 animate-pulse rounded-card bg-surface" aria-label="Chargement" />;
 
   const s = summaryFromDb(dbSummary, market)

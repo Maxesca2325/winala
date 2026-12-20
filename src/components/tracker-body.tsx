@@ -40,14 +40,38 @@ export function TrackerBody() {
 
   useEffect(() => {
     if (!LIVE) return;
-    sb()
-      .rpc("get_public_tracker", { p_limit: 10000 })
-      .then(({ data }) => setRows((data as TrackerRow[] | null) ?? []));
-    // Totals from the database; until that SQL is pasted this errors and
-    // the browser sum below stays as fallback, nothing breaks.
-    sb()
-      .rpc("get_public_tracker_summary")
-      .then(({ data, error }) => { if (!error && data) setDbSummary(data as TrackerSummaryRow[]); });
+    const load = () => {
+      const rows = sb()
+        .rpc("get_public_tracker", { p_limit: 10000 })
+        .then(({ data }) => {
+          const list = (data as TrackerRow[] | null) ?? [];
+          setRows(list);
+          return list;
+        });
+      // Totals from the database; until that SQL is pasted this errors and
+      // the browser sum below stays as fallback, nothing breaks.
+      sb()
+        .rpc("get_public_tracker_summary")
+        .then(({ data, error }) => { if (!error && data) setDbSummary(data as TrackerSummaryRow[]); });
+      return rows;
+    };
+    load().then((list) => {
+      // Settlement does not wait on GitHub Actions crons (hours late or
+      // absent, 2026-12-19): if a past match is still unsettled here, ask
+      // the settle endpoint in the background -- it reads no parameter,
+      // only real final scores can write, once in the database -- then
+      // reload if it actually settled something. Never blocks the page.
+      const stale = list.some(
+        (r) => r.result === null && +new Date(r.kickoff_time) <= Date.now() - 100 * 60 * 1000,
+      );
+      if (!stale) return;
+      const service = (process.env.NEXT_PUBLIC_BETCODE_URL ?? "https://winala-betcode.vercel.app/api/betcode")
+        .replace(/\/betcode$/, "");
+      fetch(`${service}/settle`, { method: "POST" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s) => { if (s && (s.settled > 0 || s.postponed > 0 || s.tickets_settled > 0)) load(); })
+        .catch(() => {});
+    });
   }, []);
 
   const groups = useMemo<Group[]>(() => {

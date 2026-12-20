@@ -1,4 +1,5 @@
 import { odds, pct, type ModelOutput } from "./model";
+import { exactScoresFor } from "./exact-score-core";
 
 /**
  * v1 has NO LLM: the three arguments are fixed French templates filled with
@@ -6,7 +7,7 @@ import { odds, pct, type ModelOutput } from "./model";
  * Same logic lives in supabase/functions/_shared/arguments.ts for ingestion.
  */
 export function buildArguments(
-  m: Pick<ModelOutput, "probabilities" | "markets" | "value_bet" | "expected_goals">,
+  m: Pick<ModelOutput, "probabilities" | "markets" | "value_bet" | "expected_goals" | "paryaj">,
   home: string,
   away: string,
   opts: { valueBetAllowed: boolean },
@@ -36,8 +37,9 @@ export function buildArguments(
     ou.prediction === "Over"
       ? `Plus de 2,5 buts dans ${pct(ou.confidence)} des scénarios${xg} : le modèle attend un match ouvert.`
       : `Moins de 2,5 buts dans ${pct(ou.confidence)} des scénarios${xg} : le modèle attend un match fermé.`;
-  const csRaw = m.markets.correct_score;
-  const cs = csRaw && csRaw.confidence >= 0.18 ? csRaw : undefined;
+  // Big match only (exact-score-core): no threshold, the true percentage.
+  const top = exactScoresFor(m)?.[0];
+  const cs = top ? { prediction: top.score, confidence: top.probability } : undefined;
   let third = cs
     ? `Score le plus probable : ${cs.prediction} (${pct(cs.confidence)}). Un score exact reste rare : environ 1 fois sur ${Math.max(2, Math.round(1 / cs.confidence))}.`
     : goals;

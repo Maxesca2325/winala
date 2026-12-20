@@ -1,5 +1,6 @@
 import { Lock, Scale, ShieldAlert, Target, TrendingUp, UsersRound } from "lucide-react";
 import { buildArguments } from "@/lib/arguments";
+import { exactScoresFor } from "@/lib/exact-score-core";
 import { confidenceOf, odds, pct, recommendations, type Confidence, type ModelOutput, type Reco } from "@/lib/model";
 import type { Team } from "@/lib/demo-data";
 
@@ -241,10 +242,20 @@ export function AnalysisView({
 }) {
   const conf = confidenceOf(prediction.probabilities);
   const vbAllowed = leagueCalibrated && deep;
-  const args =
-    prediction.key_arguments.length === 3
-      ? prediction.key_arguments
-      : buildArguments(prediction, home.name, away.name, { valueBetAllowed: vbAllowed });
+  // Exact score: big matches only, 3 scores, true percentages. Stored
+  // arguments written under the old 18 % rule can contradict the gate
+  // (a score on a small match, or "pas de score" on a big one): rebuild
+  // those from the same numbers instead of showing both stories.
+  const exactScores = exactScoresFor(prediction);
+  const stored = prediction.key_arguments;
+  const storedOk =
+    stored.length === 3 &&
+    (exactScores
+      ? !stored.some((a) => /pas de score exact/i.test(a))
+      : !stored.some((a) => /score exact|score le plus probable/i.test(a)));
+  const args = storedOk
+    ? stored
+    : buildArguments(prediction, home.name, away.name, { valueBetAllowed: vbAllowed });
   const vb = prediction.value_bet;
   const recos = recommendations(prediction, home.name, away.name);
 
@@ -327,28 +338,20 @@ export function AnalysisView({
         </section>
       )}
 
-      {prediction.markets.top_scores && prediction.markets.top_scores.length > 0 && prediction.markets.top_scores[0].probability < 0.18 && (
-        <section className="rounded-card border border-line bg-surface p-4">
-          <h3 className="mb-1 text-sm font-semibold text-text-2">Score exact</h3>
-          <p className="text-sm text-text-2">
-            Pas de score exact fiable pour ce match. Aucun score ne se détache assez, le modèle préfère ne pas en inventer un.
-          </p>
-        </section>
-      )}
-      {prediction.markets.top_scores && prediction.markets.top_scores.length > 0 && prediction.markets.top_scores[0].probability >= 0.18 && (
+      {exactScores && (
         <section className="rounded-card border border-line bg-surface p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-text-2">Score exact</h3>
             {demo && <ExampleTag />}
           </div>
           <ul className="space-y-2">
-            {prediction.markets.top_scores.slice(0, 5).map((t, i) => (
+            {exactScores.map((t, i) => (
               <li key={t.score} className="flex items-center gap-3">
                 <span className={`w-12 font-display text-xl ${i === 0 ? "text-text" : "text-text-2"}`}>{t.score}</span>
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
                   <span
                     className={`bar-grow block h-full rounded-full ${i === 0 ? "bg-accent" : "bg-text-3"}`}
-                    style={{ width: `${Math.min(100, (t.probability / prediction.markets.top_scores![0].probability) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (t.probability / exactScores[0].probability) * 100)}%` }}
                   />
                 </span>
                 <span className="w-12 text-right font-display text-lg">{Math.round(t.probability * 100)}%</span>
@@ -356,8 +359,8 @@ export function AnalysisView({
             ))}
           </ul>
           <p className="mt-3 text-xs text-text-2">
-            Même le score le plus probable n&apos;arrive qu&apos;environ 1 fois sur{" "}
-            {Math.max(2, Math.round(1 / prediction.markets.top_scores[0].probability))}. Mise prudemment.
+            Les 3 scores les plus probables, seulement sur les grands matchs. Même le premier n&apos;arrive
+            qu&apos;environ 1 fois sur {Math.max(2, Math.round(1 / exactScores[0].probability))}. Mise prudemment.
           </p>
         </section>
       )}

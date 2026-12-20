@@ -68,21 +68,33 @@ def build_arguments(out: dict, home: str, away: str) -> list[str]:
     goals = (f"Plus de 2,5 buts dans {_pct(ou['confidence'])} des scénarios{suffix} : le modèle attend un match ouvert."
              if ou["prediction"] == "Over" else
              f"Moins de 2,5 buts dans {_pct(ou['confidence'])} des scénarios{suffix} : le modèle attend un match fermé.")
+    # Exact score exists only on a big match (markets.is_big_match). On
+    # every other match the third argument is the BTTS one, never a score.
     cs = out["markets"].get("correct_score")
-    third = (f"Score le plus probable : {cs['prediction']} ({_pct(cs['confidence'])}). "
-             f"Un score exact reste rare : environ 1 fois sur {max(2, round(1 / cs['confidence']))}."
-             if cs else
-             "Pas de score exact fiable pour ce match : aucun score ne se détache assez, le modèle préfère ne pas en inventer un.")
-    return [first, goals, third]
+    if cs:
+        return [first, goals,
+                f"Score le plus probable : {cs['prediction']} ({_pct(cs['confidence'])}). "
+                f"Un score exact reste rare : environ 1 fois sur {max(2, round(1 / cs['confidence']))}."]
+    btts = out["markets"]["btts"]
+    second = (f"Les deux équipes marquent dans {_pct(btts['confidence'])} des cas simulés : "
+              "les deux attaques ont de quoi trouver le chemin des filets."
+              if btts["prediction"] == "Oui" else
+              f"Au moins une équipe reste muette dans {_pct(btts['confidence'])} des cas simulés : "
+              "une défense devrait prendre le dessus.")
+    return [first, second, goals]
 
 
 def analysis_payload(match: dict, mk: dict) -> dict:
     """Existing model JSON contract + the locked Paryaj block for 7B."""
-    from .markets import model_output
+    from .markets import is_big_match, model_output
     from .tickets import LABELS, probabilities
     mid = f"paryaj-{match['paryaj_event_id']}"
     home, away = match["home_team"], match["away_team"]
-    out = model_output(mid, home, away, mk, None)  # value bets stay off
+    # Canonical resolved names decide the big match, never Paryaj spellings.
+    out = model_output(mid, home, away, mk, None,  # value bets stay off
+                       exact_score=is_big_match(match["winala_league_id"],
+                                                match.get("winala_home"),
+                                                match.get("winala_away")))
     out["key_arguments"] = build_arguments(out, home, away)
     probs = probabilities(mk)
     out["paryaj"] = {

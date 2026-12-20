@@ -8,14 +8,37 @@ import math
 
 import numpy as np
 
-# Exact score only when the model is really confident (Maxime, 2026-12-19).
-# Backtest (4 leagues, 4,757 matches, blend 0.7): the most likely score
-# averages only ~12.4% predicted probability, so 12-14% is noise, a 1-1
-# stamped on every match. 18% is ~45% above that mean, roughly 1 time in
-# 5.5: rare, but a real signal. Below it, no correct_score pick at all,
-# so the tracker ingest (which keys on markets.correct_score) records
-# none. Past history is never rewritten.
-EXACT_SCORE_MIN = 0.18
+# Exact score only for the big matches (Maxime, 2026-12-20, replacing the
+# 18% threshold of 2026-12-19: a real exact score at 18% happened in only
+# about 1 match in 37, so the user saw almost nothing). Rule: Liga, Premier
+# League, Serie A or Ligue 1, AND one of these 14 teams on the pitch
+# (Monaco explicitly removed, Marseille kept). Then the paid analysis shows
+# the 3 most probable scores with their true percentages, however low, and
+# markets.correct_score carries the most probable one, so the tracker
+# ingest seals exactly one honest exact-score row for a big match first
+# seen from now on. Everywhere else: no exact score at all, neither
+# correct_score nor top_scores in the recorded analysis. Past and already
+# sealed history is never rewritten.
+# Names are the canonical football-data spellings already verified in
+# team_matching.ALIASES / LEGACY_ALIASES (Paryaj "FC Barcelone"->Barcelona,
+# "Atlético Madrid"->Ath Madrid, "Manchester City FC"->Man City,
+# "Inter Milan"->Inter, "Milan AC"->Milan, "Juventus Turin"->Juventus,
+# "SSC Naples"->Napoli, "Paris Saint-Germain"->Paris SG,
+# "Olympique de Marseille"->Marseille). The check runs on the resolved
+# canonical names only, so an unresolved Paryaj spelling can never sneak in
+# (such a match is not analysed at all).
+BIG_MATCH_TEAMS = {
+    "liga": frozenset({"Barcelona", "Real Madrid", "Ath Madrid"}),
+    "pl": frozenset({"Man City", "Arsenal", "Liverpool", "Chelsea", "Man United"}),
+    "seriea": frozenset({"Inter", "Milan", "Juventus", "Napoli"}),
+    "l1": frozenset({"Paris SG", "Marseille"}),
+}
+
+
+def is_big_match(league: str | None, home: str | None, away: str | None) -> bool:
+    """One of the 4 leagues, and one of the 14 teams (canonical names)."""
+    teams = BIG_MATCH_TEAMS.get(league or "")
+    return bool(teams and (home in teams or away in teams))
 
 
 def markets_from_matrix(m: np.ndarray) -> dict:
@@ -89,7 +112,8 @@ def value_bet(mk: dict, odds: dict, home: str, away: str, min_edge: float, min_p
     }
 
 
-def model_output(match_id: str, home: str, away: str, mk: dict, vb: dict | None) -> dict:
+def model_output(match_id: str, home: str, away: str, mk: dict, vb: dict | None,
+                 exact_score: bool = False) -> dict:
     """The brief's JSON contract (+ correct score, expected goals). key_arguments are
     filled by the ingest Edge Function from fixed templates (v1: no LLM)."""
     probs = {"home": round(mk["home"], 4), "draw": round(mk["draw"], 4), "away": round(mk["away"], 4)}
@@ -121,9 +145,10 @@ def model_output(match_id: str, home: str, away: str, mk: dict, vb: dict | None)
             "over_under_2_5": ou(mk["over25"]),
             "over_under_3_5": ou(mk["over35"]),
             "double_chance": dc,
-            **({"correct_score": {"prediction": cs["score"], "confidence": cs["probability"]}}
-               if cs["probability"] >= EXACT_SCORE_MIN else {}),
-            "top_scores": mk["top_scores"],
+            # Big match only: the tracker pick (most probable score, true
+            # probability) plus the 3 scores the paid analysis shows.
+            **({"correct_score": {"prediction": cs["score"], "confidence": cs["probability"]},
+                "top_scores": mk["top_scores"][:3]} if exact_score else {}),
         },
         "expected_goals": {"home": round(mk["exp_home"], 2), "away": round(mk["exp_away"], 2)},
         "value_bet": vb,

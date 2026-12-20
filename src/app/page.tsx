@@ -25,7 +25,7 @@ export default function Home() {
             </h1>
             <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-text-2">
               Winala passe les matchs des grands championnats d&apos;Europe dans un modèle statistique. Tu vois la probabilité de chaque
-              issue, le nombre de buts (plus/moins 1,5 – 2,5 – 3,5), la double chance, le score exact et le niveau de risque.
+              issue, le nombre de buts (plus/moins 1,5 – 2,5 – 3,5), la double chance et le niveau de risque. Sur les grands matchs, aussi les 3 scores exacts les plus probables.
             </p>
             <div id="liste" className="mt-7 max-w-[34rem] scroll-mt-24">
               <StartCta source="hero" />
@@ -71,7 +71,7 @@ export default function Home() {
               <h2 className="font-display text-4xl leading-none sm:text-5xl">Un crédit, une analyse complète.</h2>
               <p className="mt-4 text-lg text-text-2">
                 Sur chaque match, tu vois gratuitement l&apos;indice de confiance du modèle. Si le match t&apos;intéresse, un crédit débloque
-                les chiffres, les buts et le score exact. Chaque jour, 3 crédits sont gratuits, et un match est offert.
+                les chiffres et les buts, et sur les grands matchs les 3 scores exacts les plus probables. Chaque jour, 3 crédits sont gratuits, et un match est offert.
               </p>
             </div>
 
@@ -285,7 +285,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "Le score exact, c'est fiable ?",
-    "C'est le marché le plus difficile. Même le score le plus probable n'arrive qu'environ 1 fois sur 8. On l'affiche avec son pourcentage pour que tu mises prudemment.",
+    "C'est le marché le plus difficile. On le donne seulement sur les grands matchs de Liga, Premier League, Serie A et Ligue 1, quand une grande équipe joue : les 3 scores les plus probables, avec leurs vrais pourcentages. Même le premier n'arrive souvent qu'environ 1 fois sur 8, donc mise prudemment.",
   ],
   [
     "Les crédits gratuits, ça marche comment ?",

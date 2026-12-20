@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { RefCapture } from "@/components/ref-capture";
 import { ServiceWorker } from "@/components/service-worker";
 import { BASE_PATH } from "@/lib/base-path";
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         {children}
+        <PullToRefresh />
         <RefCapture />
         <ServiceWorker />
       </body>

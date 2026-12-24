@@ -5,12 +5,18 @@ every run on up-to-date results with time decay. What never moved: the
 70% market anchor, the decay xi, and known Poisson biases (e.g. under 3.5
 goals overstated). Those are what is learned here.
 
-Source choice, deliberate: tuning uses a walk-forward backtest on the free
-football-data history (thousands of matches, pre-match odds, every market),
-NOT the public tracker. The tracker holds only the top pick per market
-(selection bias), a few hundred settled picks, and older model versions --
-far too small and biased to tune on. It is measured and reported every
-learning run (monitoring), never fitted.
+Two measured loops, deliberately separate:
+  * Main tuning: walk-forward backtest on the free football-data history
+    (thousands of matches, pre-match odds, every market).
+  * Settled-pick calibration (Maxime, 2026-12-24): the sealed tracker
+    picks that actually settled are compared with their results, market
+    by market. The tracker holds only the top pick per market (selection
+    bias) and older model versions, so this loop is far more heavily
+    shrunk and capped than the backtest one, and only covers the two
+    markets whose pick maps safely onto a market probability (BTTS,
+    over/under 2.5). 1X2 and exact score are measured and reported,
+    never corrected here. A tracker correction is kept ONLY if it proves
+    itself on the most recent settled picks, which never chose it.
 
 Method, with guardrails against learning noise:
   * Walk-forward records: refit every 14 days per league, predict only
@@ -45,12 +51,18 @@ from datetime import datetime, timedelta, timezone
 
 UTC = timezone.utc
 MARKETS = ("over15", "over25", "over35", "btts")
+TRACKER_MARKETS = {"BTTS": ("btts", "Oui"), "Plus/Moins 2,5": ("over25", "Over")}
 DEFAULT_PARAMS = {"blend": 0.7, "xi": 0.0019,
-                  "shifts": {m: 0.0 for m in MARKETS}, "leagues": {}}
+                  "shifts": {m: 0.0 for m in MARKETS}, "leagues": {},
+                  "tracker_shifts": {m: 0.0 for m, _ in TRACKER_MARKETS.values()}}
 BLEND_BOUNDS, XI_BOUNDS = (0.50, 0.85), (0.0008, 0.0040)
 SHIFT_CAP, SHIFT_STEP, LEAGUE_SHIFT_CAP = 0.15, 0.05, 0.08
 HOLDOUT_DAYS, TOTAL_DAYS, LEARN_EVERY_DAYS = 120, 460, 7
 MIN_HOLDOUT, MIN_LEAGUE_TUNE, MIN_LEAGUE_HOLDOUT = 800, 400, 100
+# Settled-pick loop: much tighter than the backtest loop, on purpose.
+TRACKER_SHIFT_CAP, TRACKER_SHIFT_STEP = 0.06, 0.02
+TRACKER_MIN_TUNE, TRACKER_MIN_HOLDOUT = 150, 60
+TRACKER_SHRINKAGE_N = 300  # target shift scaled by n / (n + this)
 
 
 def clean_params(p: dict | None) -> dict:
@@ -68,6 +80,10 @@ def clean_params(p: dict | None) -> dict:
                     for m, v in shifts.items() if m in MARKETS}
             if kept:
                 out["leagues"][str(lg)] = kept
+        for m in out["tracker_shifts"]:
+            v = (p.get("tracker_shifts") or {}).get(m, 0.0)
+            out["tracker_shifts"][m] = min(TRACKER_SHIFT_CAP,
+                                           max(-TRACKER_SHIFT_CAP, float(v)))
     except (KeyError, TypeError, ValueError):
         return copy.deepcopy(DEFAULT_PARAMS)
     return out
@@ -88,7 +104,8 @@ def apply_params(mk: dict, league: str, params: dict | None) -> dict:
     extra = p["leagues"].get(league, {})
     out = dict(mk)
     for m in MARKETS:
-        s = p["shifts"][m] + extra.get(m, 0.0)
+        s = p["shifts"][m] + extra.get(m, 0.0) + p["tracker_shifts"].get(m, 0.0)
+        s = min(SHIFT_CAP + TRACKER_SHIFT_CAP, max(-SHIFT_CAP - TRACKER_SHIFT_CAP, s))
         if s:
             out[m] = _shift(float(mk[m]), s)
     out["over25"] = min(out["over25"], out["over15"])
@@ -182,6 +199,103 @@ def _calibration(rows: list[dict], key: str, outcome: str) -> dict:
                                             [r[outcome] for r in rows]), 4)}
 
 
+def _settled_market_rows(rows: list[dict], market_label: str) -> list[dict]:
+    """Sealed picks of one market -> (market probability, outcome, time).
+    The stored probability is the pick's; when the pick is the negative
+    side (BTTS Non, Under), the market probability is its complement and
+    the outcome flips with the result. Unsettled or malformed rows drop."""
+    _, positive = TRACKER_MARKETS[market_label]
+    out = []
+    for r in rows:
+        if r.get("market") != market_label or r.get("result") not in ("WIN", "LOSS"):
+            continue
+        try:
+            p_pick = float(r["probability"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not 0.0 < p_pick < 1.0:
+            continue
+        is_positive = r.get("predicted_pick") == positive
+        out.append({"p": p_pick if is_positive else 1.0 - p_pick,
+                    "y": int((r["result"] == "WIN") == is_positive),
+                    "t": str(r.get("settled_at") or r.get("kickoff_time")
+                             or r.get("published_at") or "")})
+    return sorted(out, key=lambda r: r["t"])
+
+
+def calibration_audit(rows: list[dict]) -> dict:
+    """Predicted vs observed on settled picks, with Brier and ECE.
+    Reporting only: this is the measurement Maxime asked to see."""
+    if not rows:
+        return {"n": 0}
+    n = len(rows)
+    buckets: dict[int, list[dict]] = {}
+    for r in rows:
+        buckets.setdefault(min(9, int(r["p"] * 10)), []).append(r)
+    ece = sum(len(b) / n * abs(sum(x["p"] for x in b) / len(b)
+                                - sum(x["y"] for x in b) / len(b))
+              for b in buckets.values())
+    return {"n": n,
+            "predicted": round(sum(r["p"] for r in rows) / n, 4),
+            "observed": round(sum(r["y"] for r in rows) / n, 4),
+            "brier": round(sum((r["p"] - r["y"]) ** 2 for r in rows) / n, 4),
+            "ece": round(ece, 4),
+            "logloss": round(logloss_binary([r["p"] for r in rows],
+                                            [r["y"] for r in rows]), 4)}
+
+
+def learn_from_settled(params: dict, tracker: list[dict]) -> tuple[dict, list, dict]:
+    """Bounded bias correction from the picks that actually settled.
+
+    Per market (BTTS, over/under 2.5 only): temporal split, older picks
+    choose a shrunk logit shift, the most recent picks only accept or
+    refuse it. One step of at most 0.02 per week, total cap 0.06, and
+    acceptance needs a real holdout log-loss gain with Brier no worse.
+    Anything else leaves the shift exactly as it was and says why."""
+    params = clean_params(params)
+    journal, report = [], {}
+    for label, (market, _) in TRACKER_MARKETS.items():
+        rows = _settled_market_rows(tracker, label)
+        audit = calibration_audit(rows)
+        report[market] = {"audit": audit, "shift": params["tracker_shifts"][market]}
+        cut = int(len(rows) * 0.7)
+        tune, hold = rows[:cut], rows[cut:]
+        if len(tune) < TRACKER_MIN_TUNE or len(hold) < TRACKER_MIN_HOLDOUT:
+            journal.append(
+                f"réglés {market} : {len(rows)} picks réglés "
+                f"(prédit {audit.get('predicted')}, observé {audit.get('observed')}), "
+                f"pas assez pour corriger sans deviner, rien changé")
+            continue
+        raw = _fit_shift([{"p_x": r["p"], "x": r["y"]} for r in tune], "x")
+        target = raw * len(tune) / (len(tune) + TRACKER_SHRINKAGE_N)
+        target = min(TRACKER_SHIFT_CAP, max(-TRACKER_SHIFT_CAP, target))
+        cur = params["tracker_shifts"][market]
+        new = cur + min(TRACKER_SHIFT_STEP, max(-TRACKER_SHIFT_STEP, target - cur))
+        old_ll = logloss_binary([_shift(r["p"], cur) for r in hold],
+                                [r["y"] for r in hold])
+        new_ll = logloss_binary([_shift(r["p"], new) for r in hold],
+                                [r["y"] for r in hold])
+        old_brier = sum((_shift(r["p"], cur) - r["y"]) ** 2 for r in hold) / len(hold)
+        new_brier = sum((_shift(r["p"], new) - r["y"]) ** 2 for r in hold) / len(hold)
+        report[market].update({"tune_n": len(tune), "holdout_n": len(hold),
+                               "target_shift": round(target, 4),
+                               "holdout_logloss_before": round(old_ll, 4),
+                               "holdout_logloss_after": round(new_ll, 4)})
+        if abs(new - cur) > 0.002 and accepted(old_ll, new_ll, 0.002) \
+                and new_brier <= old_brier:
+            params["tracker_shifts"][market] = round(new, 4)
+            report[market]["shift"] = round(new, 4)
+            journal.append(
+                f"réglés {market} : biais {cur:+.3f} -> {new:+.3f} "
+                f"(prédit {audit['predicted']}, observé {audit['observed']}, "
+                f"holdout {len(hold)} picks {old_ll:.4f} -> {new_ll:.4f})")
+        else:
+            journal.append(
+                f"réglés {market} : biais inchangé ({cur:+.3f}), "
+                f"pas de gain prouvé sur les {len(hold)} picks récents")
+    return params, journal, report
+
+
 def learn(now: datetime, current: dict, tracker: list[dict] | None = None) -> dict:
     """One learning run. Returns params (maybe unchanged), journal, report."""
     params = clean_params(current)
@@ -198,9 +312,16 @@ def learn(now: datetime, current: dict, tracker: list[dict] | None = None) -> di
     base = records_by_xi.get(xi_now) or next(iter(records_by_xi.values()))
     holdout_n = sum(r["kickoff"] >= split for r in base)
     if holdout_n < MIN_HOLDOUT:
-        return {"params": params, "changed": False,
-                "journal": [f"holdout trop petit ({holdout_n} < {MIN_HOLDOUT}), rien appris"],
-                "report": {"holdout_matches": holdout_n}}
+        # Backtest too small to tune on, but the settled-pick loop has its
+        # own evidence and its own guardrails: it still runs.
+        params, t_journal, t_report = learn_from_settled(params, tracker or [])
+        return {"params": params,
+                "changed": clean_params(params) != clean_params(current),
+                "journal": [f"holdout backtest trop petit ({holdout_n} < {MIN_HOLDOUT}), "
+                            f"ancrage et xi inchangés"] + t_journal,
+                "report": {"holdout_matches": holdout_n,
+                           "tracker_calibration": t_report,
+                           "tracker_monitoring": tracker_report(tracker or [])}}
     def pure_ll(rec, rows_filter):
         from .dixon_coles import score_matrix
         from .markets import markets_from_matrix
@@ -277,8 +398,12 @@ def learn(now: datetime, current: dict, tracker: list[dict] | None = None) -> di
                 journal.append(f"biais {lg}/{m} {cur:+.3f} -> {new:+.3f} "
                                f"(n holdout {len(lh)}, {old_ll:.4f} -> {new_ll:.4f})")
 
+    params, t_journal, t_report = learn_from_settled(params, tracker or [])
+    journal += t_journal
+
     report = {
         "learned_at": now.isoformat(), "split": split.isoformat(),
+        "tracker_calibration": t_report,
         "tune_matches": len(tune), "holdout_matches": len(hold),
         "source": "backtest walk-forward football-data, cotes pré-match moyennes; "
                   "tracker en surveillance seulement (petit, biaisé top-pick)",
@@ -299,7 +424,8 @@ def learn(now: datetime, current: dict, tracker: list[dict] | None = None) -> di
 
 
 def tracker_report(rows: list[dict]) -> dict:
-    """Sealed picks, monitoring only: top pick per market, small sample."""
+    """Sealed picks per market, predicted vs observed. 1X2 and exact score
+    live here only: measured, never corrected by the settled loop."""
     out = {}
     for market in sorted({r.get("market") for r in rows if r.get("market")}):
         settled = [r for r in rows if r.get("market") == market
@@ -334,9 +460,22 @@ def load_or_learn(db, now: datetime, dry_run: bool = False) -> dict:
     try:
         tracker = []
         try:
-            tracker = db.rpc_public("get_public_tracker", {"p_limit": 10000}) or []
+            # Every settled pick, service read: the public RPC caps at
+            # 1000 recent rows, which would starve the calibration loop.
+            for offset in range(0, 20000, 1000):
+                page = db.get_service(
+                    "/rest/v1/predictions_results",
+                    {"select": "market,predicted_pick,probability,result,settled_at",
+                     "result": "not.is.null", "order": "settled_at.asc",
+                     "limit": 1000, "offset": offset}) or []
+                tracker += page
+                if len(page) < 1000:
+                    break
         except Exception:
-            pass  # monitoring only
+            try:
+                tracker = db.rpc_public("get_public_tracker", {"p_limit": 1000}) or []
+            except Exception:
+                tracker = []
         result = learn(now, current, tracker)
         for line in result["journal"]:
             print(f"APPRENTISSAGE : {line}")

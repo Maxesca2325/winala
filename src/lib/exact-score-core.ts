@@ -48,3 +48,53 @@ export function exactScoresFor(prediction: {
   );
   return scores.length > 0 ? scores.slice(0, 3) : null;
 }
+
+/**
+ * Public tracker rows carry display names (Paryaj spellings, plus legacy
+ * canonical ones), not the canonical winala_home/winala_away of an
+ * analysis. Same 14 teams, every spelling seen in production, keyed by
+ * the league_name the tracker shows. A Score exact row sealed before the
+ * 2026-12-20 rule on a match outside the rule is never displayed again
+ * (Maxime, 2026-12-24: exact scores were still shared for every match
+ * through the public history). The sealed row itself stays in the
+ * database, untouched; only the public display follows the rule.
+ */
+export const BIG_MATCH_DISPLAY_TEAMS: Record<string, readonly string[]> = {
+  "La Liga": ["Barcelona", "FC Barcelone", "Real Madrid", "Atlético Madrid", "Ath Madrid"],
+  "Premier League": [
+    "Man City", "Manchester City", "Manchester City FC",
+    "Arsenal", "Arsenal FC",
+    "Liverpool", "Liverpool FC",
+    "Chelsea", "Chelsea FC",
+    "Man United", "Manchester United", "Manchester United FC",
+  ],
+  "Serie A": [
+    "Inter", "Inter Milan",
+    "Milan", "Milan AC", "AC Milan",
+    "Juventus", "Juventus Turin",
+    "Napoli", "SSC Naples", "Naples",
+  ],
+  "Ligue 1": [
+    "Paris SG", "Paris Saint-Germain", "PSG",
+    "Marseille", "Olympique de Marseille",
+  ],
+};
+
+export function isBigMatchDisplay(
+  leagueName: string | null | undefined,
+  home: string | null | undefined,
+  away: string | null | undefined,
+): boolean {
+  const teams = leagueName ? BIG_MATCH_DISPLAY_TEAMS[leagueName] : undefined;
+  return Boolean(teams && ((home && teams.includes(home)) || (away && teams.includes(away))));
+}
+
+/** A tracker row may show its exact score only on a big match. */
+export function trackerRowShowsExactScore(row: {
+  market: string;
+  league_name: string;
+  home_team: string;
+  away_team: string;
+}): boolean {
+  return row.market !== "Score exact" || isBigMatchDisplay(row.league_name, row.home_team, row.away_team);
+}

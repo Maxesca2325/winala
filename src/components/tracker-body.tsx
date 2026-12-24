@@ -5,6 +5,7 @@ import { Check, Clock3, Lock, Minus, X } from "lucide-react";
 import { LIVE, sb } from "@/lib/backend";
 import { summarize, summaryFromDb, type TrackerSummaryRow } from "@/lib/tracker-summary";
 import type { TrackerRow } from "@/lib/tracker-types";
+import { trackerRowShowsExactScore } from "@/lib/exact-score-core";
 
 const MARKETS = ["Tous", "1X2", "Plus/Moins 2,5", "BTTS", "Score exact"] as const;
 const MARKET_ORDER = ["1X2", "Plus/Moins 2,5", "BTTS", "Score exact"];
@@ -47,7 +48,10 @@ export function TrackerBody() {
         .then(({ data, error }) => {
           // A failed load is not an empty history: never show fake zeros.
           if (error) { setFailed(true); return []; }
-          const list = (data as TrackerRow[] | null) ?? [];
+          // Exact score only on big matches, display included: rows
+          // sealed before the 2026-12-20 rule on other matches never
+          // show again (Maxime, 2026-12-24). Sealed data untouched.
+          const list = ((data as TrackerRow[] | null) ?? []).filter(trackerRowShowsExactScore);
           setRows(list);
           return list;
         })

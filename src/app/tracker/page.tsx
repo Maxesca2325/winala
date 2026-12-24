@@ -37,9 +37,10 @@ export default function TrackerPage() {
             l&apos;empreinte et vérifier qu&apos;on n&apos;a rien changé.
           </p>
           <p>
-            <strong className="text-text">Score exact</strong> : depuis le 20 décembre 2026, il n&apos;est scellé que sur les grands
-            matchs de Liga, Premier League, Serie A et Ligue 1, avec le score le plus probable et son vrai pourcentage. Les lignes
-            plus anciennes restent telles quelles. Même le score le plus probable n&apos;arrive souvent qu&apos;environ 1 fois sur 8,
+            <strong className="text-text">Score exact</strong> : il n&apos;existe que sur les grands matchs de Liga, Premier
+            League, Serie A et Ligue 1 quand une grande équipe joue, avec le score le plus probable et son vrai pourcentage.
+            Les anciennes lignes score exact hors grands matchs ne sont plus affichées. Même le score le plus probable
+            n&apos;arrive souvent qu&apos;environ 1 fois sur 8,
             donc son taux de réussite est naturellement bas.
           </p>
         </section>

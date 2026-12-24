@@ -1,7 +1,7 @@
 // Run: node --test src/lib/exact-score-core.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BIG_MATCH_TEAMS, exactScoresFor, isBigMatch } from "./exact-score-core.ts";
+import { BIG_MATCH_TEAMS, exactScoresFor, isBigMatch, isBigMatchDisplay, trackerRowShowsExactScore } from "./exact-score-core.ts";
 
 const scores = [
   { score: "2-1", probability: 0.11 }, { score: "1-1", probability: 0.10 },
@@ -38,4 +38,22 @@ test("analyse : 3 vrais scores sans seuil, rien ailleurs, rien sans canoniques",
   assert.equal(exactScoresFor(pred("l1", "Monaco", "Lyon")), null);
   assert.equal(exactScoresFor({ markets: { top_scores: scores } }), null);
   assert.equal(exactScoresFor(pred("pl", "Arsenal", "Fulham", [])), null);
+});
+
+test("tracker public : score exact affiché seulement sur les grands matchs", () => {
+  const row = (league_name, home_team, away_team, market = "Score exact") =>
+    ({ market, league_name, home_team, away_team });
+  // Spellings seen in production (Paryaj + legacy canonical).
+  assert.ok(trackerRowShowsExactScore(row("Premier League", "Fulham FC", "Arsenal FC")));
+  assert.ok(trackerRowShowsExactScore(row("La Liga", "FC Barcelone", "Getafe CF")));
+  assert.ok(trackerRowShowsExactScore(row("Serie A", "Atalanta Bergame", "SSC Naples")));
+  assert.ok(trackerRowShowsExactScore(row("Ligue 1", "Olympique de Marseille", "Nice")));
+  assert.ok(isBigMatchDisplay("Premier League", "Arsenal", "Fulham"));
+  // Sealed before the rule, outside it: never displayed again.
+  assert.equal(trackerRowShowsExactScore(row("Premier League", "Aston Villa", "Leeds United")), false);
+  assert.equal(trackerRowShowsExactScore(row("Ligue 1", "AS Monaco", "Nice")), false);
+  assert.equal(trackerRowShowsExactScore(row("Primeira Liga", "SC Braga", "Academico de Viseu FC")), false);
+  assert.equal(trackerRowShowsExactScore(row("Super League", "Olympiakos", "AEK Athènes")), false);
+  // Other markets always show.
+  assert.ok(trackerRowShowsExactScore(row("Primeira Liga", "SC Braga", "Academico de Viseu FC", "1X2")));
 });

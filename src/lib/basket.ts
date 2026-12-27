@@ -10,7 +10,6 @@ import {
 } from "./basket-core";
 
 export {
-  MAX_LEGS,
   combinedProbability,
   legsSignature,
   oneIn,
@@ -102,7 +101,7 @@ export function useBasket(): BasketLeg[] {
   );
 }
 
-/** Returns what happened so the screen can say it plainly (replaced, full…). */
+/** Returns what happened so the screen can say it plainly (replaced…). */
 export function addToBasket(leg: BasketLeg): AddResult {
   load();
   const r = addLeg(legs, leg);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, Plus, Ticket, X } from "lucide-react";
 import { haitiDay, haitiTime } from "@/lib/backend";
-import { MAX_LEGS, addToBasket, removeFromBasket, useBasket } from "@/lib/basket";
+import { addToBasket, removeFromBasket, useBasket } from "@/lib/basket";
 import { odds as fmtOdds, pct, type ParyajBlock, type ParyajSelection } from "@/lib/model";
 
 /**
@@ -82,9 +82,7 @@ export function ParyajSelections({
         ? r.replaced
           ? `Sélection remplacée : une seule par match, c'est « ${s.label} » maintenant.`
           : `✓ « ${s.label} » ajoutée à ton betcode (${r.legs.length} sélection${r.legs.length > 1 ? "s" : ""}). Touche « Voir mon betcode » en bas pour générer ton code, ou continue avec un autre match.`
-        : r.reason === "FULL"
-          ? `Ton betcode a déjà ${MAX_LEGS} sélections, le maximum. Retire-en une pour ajouter celle-ci.`
-          : r.reason === "STARTED"
+        : r.reason === "STARTED"
             ? "Ce match vient de commencer : il ne peut plus entrer dans ton betcode."
             : "Cette sélection n'est plus utilisable.",
     );

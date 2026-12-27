@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  MAX_LEGS,
   addLeg,
   combinedProbability,
   legsSignature,
@@ -37,13 +36,16 @@ test("une sélection par match : la deuxième remplace la première", () => {
   assert.equal(b.legs[0].label, "Match nul");
 });
 
-test("max 10 (prouvé chez Paryaj Lakay) : le 11e match est refusé, remplacer reste possible", () => {
-  assert.equal(MAX_LEGS, 10);
+test("betcode manuel sans limite (Maxime, 2026-12-27) : 25 sélections passent, purge ne tronque pas", () => {
   let legs = [];
-  for (let n = 1; n <= MAX_LEGS; n++) legs = addLeg(legs, leg(n), NOW).legs;
-  const full = addLeg(legs, leg(99), NOW);
-  assert.deepEqual([full.ok, full.reason, full.legs.length], [false, "FULL", MAX_LEGS]);
-  assert.equal(addLeg(legs, leg(1, { selection_id: 5 }), NOW).ok, true);
+  for (let n = 1; n <= 25; n++) {
+    const r = addLeg(legs, leg(n), NOW);
+    assert.equal(r.ok, true);
+    legs = r.legs;
+  }
+  assert.equal(legs.length, 25);
+  assert.equal(prune(legs, NOW).length, 25);
+  assert.equal(addLeg(legs, leg(1, { selection_id: 5 }), NOW).legs.length, 25);
 });
 
 test("match commencé ou sélection invalide : refus propre", () => {

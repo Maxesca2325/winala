@@ -17,14 +17,15 @@
 // selection each (1X2/double chance, total odds 30.243), read back with
 // exactly the 10 selection ids sent. That proves the SHARE endpoint only:
 // placement rules (payout cap, combinability) stay Paryaj Lakay's, untested
-// here because no bet is ever placed.
+// here because no bet is ever placed. Maxime, 2026-12-27: no Winala cap on
+// the person's own manual betcode (the 10 limit is the paid combo's only);
+// beyond 10, Paryaj Lakay decides and the exact readback below protects.
 const EVENTS = "https://hg-event-api-prod.sporty-tech.net/api/";
 const BETTING = "https://hg-betting-api-prod.sporty-tech.net/api/";
 const SUPABASE_URL = "https://mbufjulnnzggxosvhtvf.supabase.co";
 const SUPABASE_PUBLISHABLE = "sb_publishable_NDKEQPiuAw4FgNgbNrvLEQ_PGwRVdom"; // public, browser-safe
 const ALLOWED_ORIGINS = ["https://maxesca2325.github.io"];
 const MAX_DRIFT = 0.03;
-const MAX_LEGS = 10;
 
 const H = {
   Origin: "https://paryajlakay.com",
@@ -61,7 +62,7 @@ function checkLeg(leg, event, now) {
   return { leg: { ...leg, odds: item.odds } };
 }
 
-export { checkLeg, MAX_DRIFT, MAX_LEGS };
+export { checkLeg, MAX_DRIFT };
 
 export default async function handler(req, res) {
   const origin = req.headers.origin || "";
@@ -91,8 +92,8 @@ export default async function handler(req, res) {
   if (!me.ok) return res.status(401).json({ error: "Session expirée : reconnecte-toi." });
 
   const legs = Array.isArray(req.body?.legs) ? req.body.legs : [];
-  if (legs.length < 1 || legs.length > MAX_LEGS)
-    return res.status(400).json({ error: `Ton ticket doit avoir entre 1 et ${MAX_LEGS} sélections.` });
+  if (legs.length < 1)
+    return res.status(400).json({ error: "Ton ticket doit avoir au moins 1 sélection." });
   if (new Set(legs.map((l) => l.event_id)).size !== legs.length)
     return res.status(400).json({ error: "Une seule sélection par match." });
   for (const l of legs)

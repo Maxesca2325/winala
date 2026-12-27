@@ -6,7 +6,6 @@ import { BetcodeBlock } from "./betcode-block";
 import { BetcodeHistory } from "./betcode-history";
 import { LIVE, haitiDay, haitiTime } from "@/lib/backend";
 import {
-  MAX_LEGS,
   clearBasket,
   combinedProbability,
   oneIn,
@@ -57,8 +56,7 @@ export function TicketView() {
           <section className="rounded-card border border-line bg-surface p-4" aria-label="Mes sélections">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-semibold">
-                {legs.length} sélection{legs.length > 1 ? "s" : ""}{" "}
-                <span className="text-sm font-normal text-text-3">/ {MAX_LEGS} max</span>
+                {legs.length} sélection{legs.length > 1 ? "s" : ""}
               </h2>
               <button
                 type="button"

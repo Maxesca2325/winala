@@ -2,7 +2,7 @@
 // Run: node --test betcode-service/betcode.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler, { MAX_LEGS } from "./api/betcode.js";
+import handler from "./api/betcode.js";
 
 const future = new Date(Date.now() + 2 * 864e5).toISOString();
 const legs = (n) => Array.from({ length: n }, (_, i) => ({
@@ -37,9 +37,6 @@ async function call(body, headers = { authorization: "Bearer test" }) {
   return res;
 }
 
-test("MAX_LEGS is 10 (proven on Paryaj Lakay share endpoint, 2026-12-17)", () => {
-  assert.equal(MAX_LEGS, 10);
-});
 test("10 legs accepted, code read back exactly, no bet placed", async () => {
   const r = await call({ legs: legs(10) });
   assert.equal(r.code, 200);
@@ -48,10 +45,14 @@ test("10 legs accepted, code read back exactly, no bet placed", async () => {
   assert.equal(r.body.legs.length, 10);
   assert.deepEqual(sharedIds, legs(10).map((l) => l.selection_id));
 });
-test("11 legs refused cleanly", async () => {
-  const r = await call({ legs: legs(11) });
-  assert.equal(r.code, 400);
-  assert.match(r.body.error, /entre 1 et 10/);
+test("manual betcode has no Winala cap (Maxime, 2026-12-27): 25 legs accepted, empty refused", async () => {
+  const r = await call({ legs: legs(25) });
+  assert.equal(r.code, 200);
+  assert.equal(r.body.legs.length, 25);
+  assert.deepEqual(sharedIds, legs(25).map((l) => l.selection_id));
+  const empty = await call({ legs: [] });
+  assert.equal(empty.code, 400);
+  assert.match(empty.body.error, /au moins 1/);
 });
 test("1 leg still works, duplicate match and missing session refused", async () => {
   assert.equal((await call({ legs: legs(1) })).code, 200);

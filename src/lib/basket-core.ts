@@ -21,11 +21,10 @@ export interface BasketLeg {
   probability: number;
 }
 
-/**
- * Same cap as the betcode service (betcode-service/api/betcode.js): 10,
- * proven on the Paryaj Lakay share endpoint on 2026-12-17 (step 8).
- */
-export const MAX_LEGS = 10;
+/** Maxime, 2026-12-27: NO cap on the person's own manual betcode. The
+ * 10-team limit belongs to the paid combo product only (combo-core.ts).
+ * Ten legs were proven on the Paryaj Lakay share endpoint on 2026-12-17;
+ * beyond that Paryaj Lakay decides, and the service readback protects. */
 
 export function isLeg(v: unknown): v is BasketLeg {
   if (typeof v !== "object" || v === null) return false;
@@ -54,24 +53,23 @@ export function prune(legs: BasketLeg[], now: number = Date.now()): BasketLeg[] 
     seen.add(l.match_id);
     kept.push(l);
   }
-  return kept.slice(0, MAX_LEGS).sort(byKickoff);
+  return kept.sort(byKickoff);
 }
 
 export type AddResult =
   | { ok: true; legs: BasketLeg[]; replaced: boolean }
-  | { ok: false; legs: BasketLeg[]; reason: "FULL" | "STARTED" | "INVALID" };
+  | { ok: false; legs: BasketLeg[]; reason: "STARTED" | "INVALID" };
 
 /**
  * One selection per match: adding another selection of a match already in
- * the ticket REPLACES the old one (the screen says so). A new match beyond
- * MAX_LEGS is refused, never silently dropped.
+ * the ticket REPLACES the old one (the screen says so). No cap on how many
+ * matches the person adds (Maxime, 2026-12-27).
  */
 export function addLeg(legs: BasketLeg[], leg: BasketLeg, now: number = Date.now()): AddResult {
   const current = prune(legs, now);
   if (!isLeg(leg)) return { ok: false, legs: current, reason: "INVALID" };
   if (Date.parse(leg.kickoff_utc) <= now) return { ok: false, legs: current, reason: "STARTED" };
   const replaced = current.some((l) => l.match_id === leg.match_id);
-  if (!replaced && current.length >= MAX_LEGS) return { ok: false, legs: current, reason: "FULL" };
   return {
     ok: true,
     replaced,

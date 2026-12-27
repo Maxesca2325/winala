@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  MAX_TEAMS,
   TEAM_SIZES,
   clampTeams,
   comboErrorText,
@@ -52,7 +53,9 @@ const combo = (extra = {}) => ({
   ...extra,
 });
 
-test("prix affiché = équipes + 1, de 2→3 à 10→11", () => {
+test("combo acheté : limite 10 conservée (Maxime, 2026-12-27), prix = équipes + 1", () => {
+  assert.equal(MAX_TEAMS, 10);
+  assert.equal(Math.max(...TEAM_SIZES), 10);
   assert.deepEqual(TEAM_SIZES.map(comboPrice), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
 });
 

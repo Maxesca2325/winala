@@ -159,6 +159,8 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
         clean.append(m)
     accepted = clean
     payloads = []
+    ia_diag = {"matched": 0, "unmatched_matches": 0, "reasons": {},
+               "matched_ids": set()}
     for lg in leagues:
         rows = [m for m in accepted if m["winala_league_id"] == lg
                 and datetime.fromisoformat(m["kickoff_utc"]) > now]
@@ -177,9 +179,17 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
             # Dixon + IA active now (Maxime, 2026-12-29): bounded
             # absence adjustment before sealing, new analyses only.
             # No signal / low confidence = Dixon pure (fail-safe).
-            from .ia_adjustment import (adjusted_matrix, measurement,
+            from .ia_adjustment import (adjusted_matrix,
+                                        diagnostics_for_signal, measurement,
                                         shift_for_signal, signal_for_match)
             row = signal_for_match(m, signals or [])
+            if row is not None:
+                ia_diag["matched"] += 1
+                ia_diag["matched_ids"].add(id(row))
+                for reason in diagnostics_for_signal(row.get("signal")):
+                    ia_diag["reasons"][reason] = ia_diag["reasons"].get(reason, 0) + 1
+            else:
+                ia_diag["unmatched_matches"] += 1
             shift = shift_for_signal((row or {}).get("signal"))
             mat, pure_mat = adjusted_matrix(
                 lam, mu, fit.rho, m1, over,
@@ -196,6 +206,13 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
                       f"confiance {ia['confidence']})")
             payloads.append(analysis_payload(m, mk, ia=ia))
     payloads.sort(key=lambda p: p["match"]["kickoff_time"])
+    unlinked = len(signals or []) - len(ia_diag["matched_ids"])
+    shifted = sum(1 for p in payloads
+                  if (p["output"].get("ia_adjustment") or {}).get("active"))
+    print(f"DIAGNOSTIC IA : {ia_diag['matched']} signaux relies a un match, "
+          f"{shifted} analyses ajustees, rejets {ia_diag['reasons']}, "
+          f"{unlinked} signaux non relies, "
+          f"{ia_diag['unmatched_matches']} matchs sans signal")
     return {"payloads": payloads, "rejected": rejected, "known": known}
 
 

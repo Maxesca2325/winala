@@ -4,13 +4,17 @@ Maxime's decision, in his words: the IA brings what Dixon does not
 have, so it must start now, not after 2-3 weeks of observation.
 Mechanism, bounded and measured:
 
-- Dixon stays the base. The FreeModel signal (absences named in ESPN
-  news, confidence medium/high only) shifts the home 1X2 probability
-  by at most MAX_SHIFT = 5 percentage points during the beta test
-  (Maxime, 2026-12-29: beta is for learning fast). Factors, each
-  bounded: absences 1 point each capped 3, severe weather 1 point
-  toward home, fatigue/travel capped 1.5, stakes capped 0.5. Low confidence, no signal,
-  no key, missing table: Dixon pure, untouched (fail-safe).
+- Dixon stays the base. The FreeModel signal shifts the home 1X2
+  probability by at most MAX_SHIFT = 5 percentage points during
+  the beta test (Maxime, 2026-12-29: beta is for learning fast,
+  and the IA must serve, not watch). Absence weight by confidence:
+  low 0.5 point, medium 1, high 1.5, factor capped 3. Factual
+  factors always count when the fact is there, no confidence gate:
+  severe weather 1 point toward home, fatigue/travel 0.5-1.5,
+  stakes 0.5, referee extreme 0.5. No signal, no key, missing
+  table: Dixon pure, untouched (fail-safe). Every run logs why
+  signals did not move a probability (diagnostics), never a
+  silent zero.
 - The shift is applied BEFORE kickoff, on new analyses and on
   already-sealed FUTURE matches (Maxime 2026-12-29: 78+ sealed
   unplayed matches must not wait), by
@@ -34,7 +38,7 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 
 MAX_SHIFT = 0.05          # 5 points hard cap during beta test
-PER_ABSENCE = 0.01        # 1 point per net named absence
+PER_ABSENCE = {"low": 0.005, "medium": 0.01, "high": 0.015}  # beta threshold lowered
 ABSENCE_CAP = 0.03
 WEATHER_CAP = 0.01
 FATIGUE_CAP = 0.015
@@ -53,11 +57,11 @@ def _norm(name: str | None) -> str:
 def factors_for_signal(signal: dict | None) -> dict:
     """Bounded factor breakdown in probability points (signed home).
 
-    Absences need medium/high confidence. Weather is deterministic
-    Open-Meteo data sealed in the signal, so it counts even when the
-    news text was thin. Fatigue/travel/stakes are factual flags the
-    IA extracted from news, medium/high confidence only. Missing
-    data = factor 0, never invented.
+    Absence weight by confidence (low 0.5, medium 1, high 1.5).
+    Weather/referee are deterministic measured data. Fatigue,
+    travel and stakes are factual flags explicitly written in the
+    news: the fact counts, no confidence gate (beta, Maxime
+    2026-12-29). Missing data = factor 0, never invented.
     """
     out = {"absences": 0.0, "weather": 0.0, "fatigue_travel": 0.0,
            "stakes": 0.0, "referee": 0.0}
@@ -80,15 +84,14 @@ def factors_for_signal(signal: dict | None) -> dict:
     hist = ref.get("history") if isinstance(ref.get("history"), dict) else {}
     if hist.get("extreme") and hist.get("direction") in (1, -1):
         out["referee"] = REFEREE_CAP * hist["direction"]
-    if signal.get("confidence") not in ("medium", "high"):
-        return out
     def count(key):
         v = signal.get(key)
         return len(v) if isinstance(v, list) else 0
     home_weak = count("home_absences") + DOUBTFUL_WEIGHT * count("home_doubtful")
     away_weak = count("away_absences") + DOUBTFUL_WEIGHT * count("away_doubtful")
+    per = PER_ABSENCE.get(signal.get("confidence"), PER_ABSENCE["low"])
     out["absences"] = max(-ABSENCE_CAP, min(ABSENCE_CAP,
-                                            (away_weak - home_weak) * PER_ABSENCE))
+                                            (away_weak - home_weak) * per))
     fatigue = 0.0
     if signal.get("away_fatigue"): fatigue += 0.01
     if signal.get("home_fatigue"): fatigue -= 0.01
@@ -105,6 +108,44 @@ def shift_for_signal(signal: dict | None) -> float:
     """Signed home shift, total hard-capped at MAX_SHIFT (5 pts beta)."""
     total = sum(factors_for_signal(signal).values())
     return max(-MAX_SHIFT, min(MAX_SHIFT, total))
+
+
+def diagnostics_for_signal(signal: dict | None) -> list[str]:
+    """Why a signal did not move the probability (empty = it did).
+
+    Beta diagnostics (Maxime, 2026-12-29): never a silent zero.
+    Reasons are counted in the pipeline log.
+    """
+    if not isinstance(signal, dict) or not signal:
+        return ["signal_absent"]
+    if shift_for_signal(signal):
+        return []
+    reasons = []
+    def count(key):
+        v = signal.get(key)
+        return len(v) if isinstance(v, list) else 0
+    home_weak = count("home_absences") + DOUBTFUL_WEIGHT * count("home_doubtful")
+    away_weak = count("away_absences") + DOUBTFUL_WEIGHT * count("away_doubtful")
+    if home_weak == away_weak:
+        reasons.append("aucune_absence_nette")
+    if not any(signal.get(k) for k in
+               ("home_fatigue", "away_fatigue", "away_long_travel",
+                "home_must_win", "away_must_win")):
+        reasons.append("aucun_fait_fatigue_enjeu")
+    w = signal.get("weather") if isinstance(signal.get("weather"), dict) else {}
+    if not w:
+        reasons.append("meteo_absente")
+    elif not factors_for_signal(signal)["weather"]:
+        reasons.append("meteo_non_severe")
+    ref = signal.get("referee") if isinstance(signal.get("referee"), dict) else {}
+    hist = ref.get("history") if isinstance(ref.get("history"), dict) else {}
+    if not ref:
+        reasons.append("arbitre_absent")
+    elif not hist.get("extreme"):
+        reasons.append("arbitre_non_extreme")
+    if signal.get("confidence") not in PER_ABSENCE:
+        reasons.append("confiance_inconnue")
+    return reasons or ["facteurs_nuls"]
 
 
 def load_signals(db, now: datetime | None = None) -> list[dict]:

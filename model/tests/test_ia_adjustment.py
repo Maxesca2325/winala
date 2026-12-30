@@ -3,7 +3,8 @@ import unittest
 
 from winala_model.ia_adjustment import (MAX_SHIFT, adjusted_matrix,
                                         load_signals, measurement,
-                                        factors_for_signal, shift_for_signal,
+                                        diagnostics_for_signal, factors_for_signal,
+                                        shift_for_signal,
                                         signal_for_match)
 from winala_model.markets import markets_from_matrix
 
@@ -15,19 +16,36 @@ def sig(conf="high", ha=(), aa=(), hd=(), ad=()):
 
 
 class ShiftTest(unittest.TestCase):
-    def test_no_signal_no_confidence_dixon_pure(self):
+    def test_no_signal_dixon_pure_low_confidence_serves_small(self):
         self.assertEqual(shift_for_signal(None), 0.0)
-        self.assertEqual(shift_for_signal(sig("low", aa=["X", "Y"])), 0.0)
         self.assertEqual(shift_for_signal(sig("high")), 0.0)
+        # Beta threshold lowered (Maxime 2026-12-29): low serves 0.5 pt
+        self.assertAlmostEqual(shift_for_signal(sig("low", aa=["X", "Y"])), 0.01)
+        self.assertAlmostEqual(shift_for_signal(sig("low", aa=["X"])), 0.005)
+        self.assertAlmostEqual(shift_for_signal(sig("medium", aa=["X"])), 0.01)
+        self.assertAlmostEqual(shift_for_signal(sig("high", aa=["X"])), 0.015)
 
-    def test_one_net_absence_one_point_absence_factor_capped_at_three(self):
-        self.assertAlmostEqual(shift_for_signal(sig(aa=["X"])), 0.01)
-        self.assertAlmostEqual(shift_for_signal(sig(ha=["X"])), -0.01)
+    def test_absence_factor_capped_at_three(self):
+        self.assertAlmostEqual(shift_for_signal(sig(ha=["X"])), -0.015)
         self.assertAlmostEqual(
             shift_for_signal(sig(aa=["A", "B", "C", "D"])), 0.03)
         self.assertAlmostEqual(
-            shift_for_signal(sig(ha=["A", "B"], aa=["C"])), -0.01)
-        self.assertAlmostEqual(shift_for_signal(sig(ad=["X", "Y"])), 0.01)
+            shift_for_signal(sig(ha=["A", "B"], aa=["C"])), -0.015)
+        self.assertAlmostEqual(shift_for_signal(sig(ad=["X", "Y"])), 0.015)
+
+    def test_factual_factors_always_count_and_diagnostics(self):
+        s = sig("low")
+        s.update({"away_fatigue": True, "home_must_win": True})
+        f = factors_for_signal(s)
+        self.assertAlmostEqual(f["fatigue_travel"], 0.01)
+        self.assertAlmostEqual(f["stakes"], 0.005)
+        self.assertEqual(diagnostics_for_signal(s), [])
+        empty = sig("low")
+        reasons = diagnostics_for_signal(empty)
+        self.assertIn("aucune_absence_nette", reasons)
+        self.assertIn("meteo_absente", reasons)
+        self.assertIn("arbitre_absent", reasons)
+        self.assertEqual(diagnostics_for_signal(None), ["signal_absent"])
 
 
     def test_beta_factors_weather_fatigue_stakes_total_cap_five(self):
@@ -46,9 +64,9 @@ class ShiftTest(unittest.TestCase):
     def test_weather_counts_even_low_confidence_missing_is_zero(self):
         s = sig("low", aa=["A"])
         s["weather"] = {"wind_kmh": 10, "precip_mm": 8, "temp_c": 12}
-        self.assertAlmostEqual(shift_for_signal(s), 0.01)
+        self.assertAlmostEqual(shift_for_signal(s), 0.015)  # weather 1 + low absence 0.5
         s["weather"] = None
-        self.assertEqual(shift_for_signal(s), 0.0)
+        self.assertAlmostEqual(shift_for_signal(s), 0.005)  # low absence still serves
 
 
 class MatrixTest(unittest.TestCase):

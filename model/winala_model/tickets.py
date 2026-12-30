@@ -184,7 +184,8 @@ def make_tickets(pool: list[dict]) -> dict:
 
 
 def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
-            params: dict | None = None, target_day=None) -> dict:
+            params: dict | None = None, target_day=None,
+            signals: list[dict] | None = None) -> dict:
     """Fit the existing model per league on free history, anchor on Paryaj odds."""
     import pandas as pd
 
@@ -227,7 +228,12 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
             if "goals:under_2.5" in sel and "goals:over_2.5" in sel:
                 v = devig([sel["goals:under_2.5"]["odds"], sel["goals:over_2.5"]["odds"]])
                 over = float(v[1]) if v is not None else None
-            mat = anchored_matrix(lam, mu, fit.rho, m1, over, blend if m1 is not None else 0.0)
+            from .ia_adjustment import (adjusted_matrix, shift_for_signal,
+                                        signal_for_match)
+            row = signal_for_match(m, signals or [])
+            shift = shift_for_signal((row or {}).get("signal"))
+            mat, _pure = adjusted_matrix(lam, mu, fit.rho, m1, over,
+                                         blend if m1 is not None else 0.0, shift)
             best = best_selection(m, apply_params(markets_from_matrix(mat), lg, learned))
             if best:
                 pool.append(best)

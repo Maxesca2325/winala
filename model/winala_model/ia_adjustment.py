@@ -1,0 +1,165 @@
+"""Dixon + IA bounded adjustment, active now (Maxime, 2026-12-29).
+
+Maxime's decision, in his words: the IA brings what Dixon does not
+have, so it must start now, not after 2-3 weeks of observation.
+Mechanism, bounded and measured:
+
+- Dixon stays the base. The FreeModel signal (absences named in ESPN
+  news, confidence medium/high only) shifts the home 1X2 probability
+  by at most MAX_SHIFT = 2 percentage points, against the team with
+  more named absences (doubtful count half). One net absence = 1
+  point, two or more = the 2-point cap. Low confidence, no signal,
+  no key, missing table: Dixon pure, untouched (fail-safe).
+- The shift is applied BEFORE sealing, on new analyses only, by
+  tilting the expected-goals rates and re-solving the coherent
+  score matrix, so every market (1X2, goals, BTTS, double chance,
+  exact score) stays consistent. Sealed analyses are never
+  rewritten: ingest only seals a match on first sight, and this
+  module never writes to a sealed row.
+- Measurement: every adjusted analysis stores Dixon-pure and
+  adjusted 1X2 probabilities side by side in its content_json
+  (output.ia_adjustment), so after 2-3 weeks pure vs adjusted can
+  be compared on real results and the adjustment kept, raised or
+  cut on evidence.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from datetime import datetime, timedelta, timezone
+
+MAX_SHIFT = 0.02          # 2 percentage points, hard cap
+PER_ABSENCE = 0.01        # 1 point per net named absence
+DOUBTFUL_WEIGHT = 0.5
+TABLE = "/rest/v1/freemodel_context_observations"
+
+
+def _norm(name: str | None) -> str:
+    s = unicodedata.normalize("NFKD", str(name or ""))
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def shift_for_signal(signal: dict | None) -> float:
+    """Signed home-probability shift from a FreeModel signal.
+
+    Positive: away side more weakened, home probability rises.
+    Zero unless confidence is medium/high and absences are named.
+    """
+    if not isinstance(signal, dict):
+        return 0.0
+    if signal.get("confidence") not in ("medium", "high"):
+        return 0.0
+
+    def count(key: str) -> int:
+        v = signal.get(key)
+        return len(v) if isinstance(v, list) else 0
+
+    home_weak = count("home_absences") + DOUBTFUL_WEIGHT * count("home_doubtful")
+    away_weak = count("away_absences") + DOUBTFUL_WEIGHT * count("away_doubtful")
+    net = away_weak - home_weak
+    return max(-MAX_SHIFT, min(MAX_SHIFT, net * PER_ABSENCE))
+
+
+def load_signals(db, now: datetime | None = None) -> list[dict]:
+    """Recent sealed FreeModel signals. Never raises: any failure
+    (missing table, no service key) returns [] and Dixon runs pure."""
+    try:
+        now = now or datetime.now(timezone.utc)
+        since = (now - timedelta(days=3)).date().isoformat()
+        rows = db.get_service(
+            TABLE,
+            {"select": "league,kickoff_utc,home_team_espn,away_team_espn,"
+                       "home_team_winala,away_team_winala,signal,model",
+             "observed_day": f"gte.{since}", "limit": 500,
+             "order": "observed_day.desc"})
+        print(f"AJUSTEMENT IA : {len(rows or [])} signaux FreeModel "
+              f"récents chargés (plafond {MAX_SHIFT * 100:.0f} points, "
+              "confiance medium/high seulement)")
+        return rows or []
+    except Exception as e:
+        print(f"AJUSTEMENT IA : signaux illisibles ({e}), Dixon pur, "
+              "pipeline intact.")
+        return []
+
+
+def signal_for_match(match: dict, signals: list[dict]) -> dict | None:
+    """Match a Paryaj analysis match to its FreeModel signal row.
+
+    Same league, same kickoff day, and both teams matching by
+    canonical Winala name or normalized ESPN/Paryaj spelling.
+    """
+    league = match.get("winala_league_id")
+    day = str(match.get("kickoff_utc") or "")[:10]
+    homes = {_norm(match.get("winala_home")), _norm(match.get("home_team"))} - {""}
+    aways = {_norm(match.get("winala_away")), _norm(match.get("away_team"))} - {""}
+    for row in signals:
+        if row.get("league") != league:
+            continue
+        if str(row.get("kickoff_utc") or "")[:10] != day:
+            continue
+        rh = {_norm(row.get("home_team_winala")), _norm(row.get("home_team_espn"))} - {""}
+        ra = {_norm(row.get("away_team_winala")), _norm(row.get("away_team_espn"))} - {""}
+        if homes & rh and aways & ra:
+            return row
+    return None
+
+
+def adjusted_matrix(lam, mu, rho, market_1x2, market_over, weight,
+                    shift: float):
+    """Coherent matrix whose home probability moved by ~shift.
+
+    Tilts the goal rates (lam up / mu down for a positive shift)
+    through the same market anchoring, binary-searching the tilt so
+    the final home-probability move never exceeds the cap. Returns
+    (matrix, pure_matrix). shift 0 returns the pure matrix twice.
+    """
+    from .blend import anchored_matrix
+    from .markets import markets_from_matrix
+
+    pure = anchored_matrix(lam, mu, rho, market_1x2, market_over, weight)
+    if not shift:
+        return pure, pure
+    pure_home = markets_from_matrix(pure)["home"]
+    target = pure_home + max(-MAX_SHIFT, min(MAX_SHIFT, shift))
+    lo, hi = 0.0, 0.35  # log-rate tilt bracket
+    best = pure
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        f = 2.718281828 ** (mid if shift > 0 else -mid)
+        cand = anchored_matrix(lam * f, mu / f, rho, market_1x2,
+                               market_over, weight)
+        home = markets_from_matrix(cand)["home"]
+        best = cand
+        if abs(home - target) < 0.0005:
+            break
+        if (home < target) == (shift > 0):
+            lo = mid
+        else:
+            hi = mid
+    # Hard cap guarantee: if the tilt overshot, fall back toward pure.
+    home = markets_from_matrix(best)["home"]
+    if abs(home - pure_home) > MAX_SHIFT + 0.0005:
+        return pure, pure
+    return best, pure
+
+
+def measurement(signal_row: dict | None, shift: float,
+                pure_mk: dict, adj_mk: dict) -> dict:
+    """Dixon pure vs adjusted, stored in the analysis for measurement."""
+    sig = (signal_row or {}).get("signal") or {}
+    return {
+        "active": bool(shift),
+        "shift_points": round(shift * 100, 2),
+        "cap_points": MAX_SHIFT * 100,
+        "confidence": sig.get("confidence"),
+        "home_absences": sig.get("home_absences") or [],
+        "away_absences": sig.get("away_absences") or [],
+        "home_doubtful": sig.get("home_doubtful") or [],
+        "away_doubtful": sig.get("away_doubtful") or [],
+        "model": (signal_row or {}).get("model"),
+        "dixon_pure_1x2": {k: round(pure_mk[k], 4)
+                           for k in ("home", "draw", "away")},
+        "adjusted_1x2": {k: round(adj_mk[k], 4)
+                         for k in ("home", "draw", "away")},
+    }

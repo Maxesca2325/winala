@@ -84,7 +84,7 @@ def build_arguments(out: dict, home: str, away: str) -> list[str]:
     return [first, second, goals]
 
 
-def analysis_payload(match: dict, mk: dict) -> dict:
+def analysis_payload(match: dict, mk: dict, ia: dict | None = None) -> dict:
     """Existing model JSON contract + the locked Paryaj block for 7B."""
     from .markets import is_big_match, model_output
     from .tickets import LABELS, probabilities
@@ -96,6 +96,10 @@ def analysis_payload(match: dict, mk: dict) -> dict:
                                                 match.get("winala_home"),
                                                 match.get("winala_away")))
     out["key_arguments"] = build_arguments(out, home, away)
+    if ia is not None:
+        # Dixon pure vs IA-adjusted, stored for measurement (Maxime
+        # 2026-12-29: adjustment active now, capped, measured).
+        out["ia_adjustment"] = ia
     probs = probabilities(mk)
     out["paryaj"] = {
         "event_id": match["paryaj_event_id"], "display_id": match.get("display_id"),
@@ -117,7 +121,8 @@ def analysis_payload(match: dict, mk: dict) -> dict:
 
 
 def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
-                    params: dict | None = None) -> dict:
+                    params: dict | None = None,
+                    signals: list[dict] | None = None) -> dict:
     """Every matched upcoming match (the reader's horizon), not a ticket pool."""
     import pandas as pd
     from . import data, dixon_coles
@@ -169,8 +174,27 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
             if "goals:under_2.5" in sel and "goals:over_2.5" in sel:
                 v = devig([sel["goals:under_2.5"]["odds"], sel["goals:over_2.5"]["odds"]])
                 over = float(v[1]) if v is not None else None
-            mat = anchored_matrix(lam, mu, fit.rho, m1, over, blend if m1 is not None else 0.0)
-            payloads.append(analysis_payload(m, apply_params(markets_from_matrix(mat), lg, learned)))
+            # Dixon + IA active now (Maxime, 2026-12-29): bounded
+            # absence adjustment before sealing, new analyses only.
+            # No signal / low confidence = Dixon pure (fail-safe).
+            from .ia_adjustment import (adjusted_matrix, measurement,
+                                        shift_for_signal, signal_for_match)
+            row = signal_for_match(m, signals or [])
+            shift = shift_for_signal((row or {}).get("signal"))
+            mat, pure_mat = adjusted_matrix(
+                lam, mu, fit.rho, m1, over,
+                blend if m1 is not None else 0.0, shift)
+            mk = apply_params(markets_from_matrix(mat), lg, learned)
+            ia = measurement(row, shift,
+                             apply_params(markets_from_matrix(pure_mat), lg, learned),
+                             mk) if row else None
+            if shift:
+                print(f"AJUSTEMENT IA {m['home_team']} - {m['away_team']} : "
+                      f"{shift * 100:+.1f} point(s) domicile "
+                      f"(absences domicile {ia['home_absences']}, "
+                      f"visiteur {ia['away_absences']}, "
+                      f"confiance {ia['confidence']})")
+            payloads.append(analysis_payload(m, mk, ia=ia))
     payloads.sort(key=lambda p: p["match"]["kickoff_time"])
     return {"payloads": payloads, "rejected": rejected, "known": known}
 
@@ -322,7 +346,9 @@ def publish(db, read: dict, now: datetime, dry_run: bool = False,
             plan: dict | None = None, params: dict | None = None) -> dict:
     """Settle/refund first (unless the caller already did, before the
     Paryaj read), then record analyses and free matches. Loud."""
-    analysed = analyse_matches(read, now, params=params)
+    from .ia_adjustment import load_signals
+    signals = [] if dry_run else load_signals(db, now)
+    analysed = analyse_matches(read, now, params=params, signals=signals)
     payloads, known = analysed["payloads"], analysed["known"]
     if plan is None:
         plan = settle_open_matches(db, now, dry_run=dry_run, known=known)

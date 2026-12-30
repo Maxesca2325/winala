@@ -311,12 +311,14 @@ def main(argv: list[str] | None = None) -> int:
     espn_observation.collect(db, now, days=2 if args.settle_only else 4,
                              dry_run=args.dry_run)
 
-    # 1d. Dixon + IA, observation only (Maxime, 2026-12-29): the
-    # FreeModel layer reads ESPN news context of upcoming matches
-    # and seals a structured absence signal. Full runs only, capped
-    # calls per day to protect the free tokens, never raises, never
-    # touches a probability. Needs env FREEMODEL_API mapped from
-    # the repository secret of the same name in tickets.yml.
+    # 1d. Dixon + IA (Maxime, 2026-12-29): the FreeModel layer reads
+    # ESPN news context of upcoming matches and seals a structured
+    # absence signal, then the bounded adjustment (max 2 points,
+    # medium/high confidence) applies before sealing new analyses
+    # in publish()/tickets below. Full runs only, capped calls per
+    # day to protect the free tokens, never raises; no signal means
+    # Dixon pure. Needs env FREEMODEL_API mapped from the repository
+    # secret of the same name in tickets.yml.
     if not args.settle_only:
         from . import freemodel_observation
         freemodel_observation.collect(db, now, dry_run=args.dry_run)
@@ -358,8 +360,10 @@ def main(argv: list[str] | None = None) -> int:
         if not todo:
             print(f"{ticket_day} : tickets déjà scellés (idempotent)")
             continue
+        from .ia_adjustment import load_signals
         analysis = factory.analyse(read, now, args.window_days, params=params,
-                                   target_day=_date.fromisoformat(ticket_day))
+                                   target_day=_date.fromisoformat(ticket_day),
+                                   signals=[] if args.dry_run else load_signals(db, now))
         print(f"{ticket_day} modèle : {analysis['matches_matched']} appariés, "
               f"{analysis['matches_with_eligible_selection']} sélections éligibles")
         for m in analysis.get("no_ticket") or []:

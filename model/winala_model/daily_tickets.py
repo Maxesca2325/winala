@@ -303,6 +303,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ÉCHEC RÈGLEMENT HISTORIQUE : {e}", file=sys.stderr)
         return 4
 
+    # 1c. Dixon + IA, observation only (Maxime, 2026-12-29): store the
+    # confirmed ESPN lineups of finished matches for a later backtest.
+    # Never raises, never touches a probability; a missing table or an
+    # ESPN outage only logs. Idempotent on the ESPN event id.
+    from . import espn_observation
+    espn_observation.collect(db, now, days=2 if args.settle_only else 4,
+                             dry_run=args.dry_run)
+
     if args.settle_only:
         print("RÈGLEMENT SEUL (horaire) : terminé, aucun Paryaj lu, "
               "aucune analyse ni ticket touchés")

@@ -12,14 +12,49 @@
  * migration 20261229010000 applies the same rule in the database RPCs
  * so totals recalculate too.
  */
-const STOP = new Set(["fc", "cf", "sc", "ac", "rc", "cs", "cd", "ud", "sd", "club", "de", "la", "le", "the", "and", "st"]);
+const STOP = new Set([
+  "fc", "cf", "sc", "ac", "rc", "cs", "cd", "ud", "sd", "club", "de", "la",
+  "le", "the", "and", "st", "afc", "sad", "cp", "sk", "fk", "as", "ss",
+  "us", "ca", "calcio", "foot", "wanderers",
+]);
+
+/** Translated display name (Paryaj, French) -> canonical token, identical
+ * to public.winala_team_tokens in the database (patch 2026-12-29, exhaustive
+ * audit: Palerme/Palermo, Valence/Valencia, Sud Tyrol/Südtirol...). */
+const CANON: Record<string, string> = {
+  francfort: "frankfurt", augsbourg: "augsburg", cologne: "koln",
+  mayence: "mainz", hambourg: "hamburg", fribourg: "freiburg",
+  brunswick: "braunschweig", magdebourg: "magdeburg", nuremberg: "nurnberg",
+  hanovre: "hannover", wolfsbourg: "wolfsburg", rome: "roma",
+  bologne: "bologna", come: "como", parme: "parma", naples: "napoli",
+  padoue: "padova", tyrol: "sudtirol", sud: "sudtirol", verone: "verona",
+  palerme: "palermo", espanyol: "espanol", barcelone: "barcelona",
+  seville: "sevilla", corogne: "coruna", valence: "valencia",
+  cadix: "cadiz", cordoue: "cordoba", gerone: "girona", grenade: "granada",
+  majorque: "mallorca", goztepe: "goztep", levadiakos: "levadeiakos",
+  monchengladbach: "gladbach", lisbon: "sporting", athenes: "athens",
+  genes: "genoa", turin: "torino", bruges: "brugge", gantoise: "gent",
+  nimegue: "nijmegen",
+};
 
 export function teamTokens(name: string): Set<string> {
   const flat = (name ?? "")
+    .toLowerCase()
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
+    .replace(/ß/g, "ss")
+    .replace(/ø/g, "o")
+    .replace(/ł/g, "l")
+    .replace(/đ/g, "d")
+    .replace(/ı/g, "i")
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-  return new Set(flat.split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !STOP.has(t)));
+    .replace(/[̀-ͯ]/g, "");
+  return new Set(
+    flat
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3 && !STOP.has(t))
+      .map((t) => CANON[t] ?? t),
+  );
 }
 
 function shares(a: string, b: string): boolean {

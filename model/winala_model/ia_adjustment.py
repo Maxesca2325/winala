@@ -11,12 +11,16 @@ Mechanism, bounded and measured:
   bounded: absences 1 point each capped 3, severe weather 1 point
   toward home, fatigue/travel capped 1.5, stakes capped 0.5. Low confidence, no signal,
   no key, missing table: Dixon pure, untouched (fail-safe).
-- The shift is applied BEFORE sealing, on new analyses only, by
+- The shift is applied BEFORE kickoff, on new analyses and on
+  already-sealed FUTURE matches (Maxime 2026-12-29: 78+ sealed
+  unplayed matches must not wait), by
   tilting the expected-goals rates and re-solving the coherent
   score matrix, so every market (1X2, goals, BTTS, double chance,
-  exact score) stays consistent. Sealed analyses are never
-  rewritten: ingest only seals a match on first sight, and this
-  module never writes to a sealed row.
+  exact score) stays consistent. Played/live or settled rows are
+  never rewritten: ingest supersedes a tracker pick only before
+  kickoff while unsettled, archiving the old version verbatim in
+  prediction_versions, version+1 with a fresh fingerprint. History
+  counts the final pre-kickoff version.
 - Measurement: every adjusted analysis stores Dixon-pure and
   adjusted 1X2 probabilities side by side in its content_json
   (output.ia_adjustment), so after 2-3 weeks pure vs adjusted can

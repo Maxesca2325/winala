@@ -299,9 +299,12 @@ def collect(db, now: datetime | None = None, dry_run: bool = False,
                   "les 1M tokens gratuits sont protégés.")
             return stats
         model = None
+        # Nearest kickoff first (Maxime 2026-12-29): sealed future
+        # matches must get their IA update before they start, so the
+        # capped calls go to the soonest matches across all leagues,
+        # never to whichever league sorts first alphabetically.
+        candidates = []
         for league in sorted(ESPN_LEAGUES):
-            if stats["called"] >= budget and not dry_run:
-                break
             try:
                 events = upcoming_events(session, ESPN_LEAGUES[league],
                                          now)
@@ -310,6 +313,11 @@ def collect(db, now: datetime | None = None, dry_run: bool = False,
                       f"indisponible ({e}), ligue sautée")
                 continue
             for event in events:
+                candidates.append((str(event.get("date") or ""),
+                                   league, event))
+        candidates.sort(key=lambda c: c[0])
+        if True:
+            for _kickoff, league, event in candidates:
                 if stats["called"] >= budget and not dry_run:
                     break
                 event_id = str(event.get("id") or "")

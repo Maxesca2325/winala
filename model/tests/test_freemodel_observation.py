@@ -187,5 +187,22 @@ class Collect(unittest.TestCase):
         self.assertEqual(session.chat_calls, 0)
 
 
+
+
+class NearestFirst(unittest.TestCase):
+    def test_capped_calls_go_to_nearest_kickoff(self):
+        import winala_model.freemodel_observation as fm
+        far = event("far", "2027-01-01T19:30Z")
+        near = event("near", "2026-12-30T19:30Z")
+        # Scoreboard returns far first; sorting must still call near.
+        session = FakeSession(events=[far, near])
+        db = FakeDb()
+        with mock.patch.object(fm, "MAX_CALLS_PER_RUN", 1):
+            with mock.patch.dict(os.environ,
+                                 {"FREEMODEL_API": "fm_test_only"}):
+                stats = collect(db, now=NOW, session=session)
+        self.assertEqual(stats["called"], 1)
+        self.assertEqual(db.writes[0][2]["espn_event_id"], "near")
+
 if __name__ == "__main__":
     unittest.main()

@@ -352,16 +352,31 @@ def publish(db, read: dict, now: datetime, dry_run: bool = False,
     payloads, known = analysed["payloads"], analysed["known"]
     if plan is None:
         plan = settle_open_matches(db, now, dry_run=dry_run, known=known)
+    tracker_updated = tracker_inserted = 0
     if not dry_run:
         for p in payloads:
-            db.rpc("ingest_prediction", {"p_match": p["match"], "p_type": "STANDARD",
-                                         "p_output": p["output"]})
+            # Future sealed matches are re-ingested every full run:
+            # ingest supersedes their tracker picks pre-kickoff when
+            # the IA-adjusted output changed them, archiving the old
+            # Dixon-pure version (Maxime 2026-12-29). Played/live or
+            # settled rows are frozen in the database guard.
+            answer = db.rpc("ingest_prediction",
+                            {"p_match": p["match"], "p_type": "STANDARD",
+                             "p_output": p["output"]}) or {}
+            if isinstance(answer, dict):
+                tracker_updated += int(answer.get("tracker_updated") or 0)
+                tracker_inserted += int(answer.get("tracker_inserted") or 0)
         for fm in free_matches(payloads):
             db.upsert_free_match(fm)
     summary = {"analyses": len(payloads), "rejected": len(analysed["rejected"]),
                "free_matches": len(free_matches(payloads)),
                "finished": len(plan["finished"]), "postponed_refunded": len(plan["postponed"]),
                "waiting_result": len(plan["waiting"]),
+               "tracker_updated": tracker_updated,
+               "tracker_inserted": tracker_inserted,
+               "ia_shifted": sum(1 for p in payloads
+                                 if (p["output"].get("ia_adjustment") or {})
+                                 .get("active")),
                "per_league": {}}
     for p in payloads:
         lg = p["match"]["league_id"]
@@ -369,5 +384,8 @@ def publish(db, read: dict, now: datetime, dry_run: bool = False,
     print(f"APP WINALA : {summary['analyses']} analyses enregistrées "
           f"{summary['per_league']}, {summary['free_matches']} matchs gratuits, "
           f"{summary['finished']} réglés, {summary['postponed_refunded']} reportés/remboursés, "
-          f"{summary['waiting_result']} en attente de résultat, {summary['rejected']} rejetés")
+          f"{summary['waiting_result']} en attente de résultat, {summary['rejected']} rejetés, "
+          f"{summary['ia_shifted']} analyses ajustées IA, "
+          f"{summary['tracker_updated']} lignes historique mises à jour avant coup d'envoi "
+          f"(ancienne version archivée), {summary['tracker_inserted']} nouvelles lignes")
     return summary

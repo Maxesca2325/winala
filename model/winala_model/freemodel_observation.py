@@ -299,6 +299,7 @@ def collect(db, now: datetime | None = None, dry_run: bool = False,
                   "les 1M tokens gratuits sont protégés.")
             return stats
         model = None
+        referee_cache: dict = {}
         # Nearest kickoff first (Maxime 2026-12-29): sealed future
         # matches must get their IA update before they start, so the
         # capped calls go to the soonest matches across all leagues,
@@ -379,6 +380,14 @@ def collect(db, now: datetime | None = None, dry_run: bool = False,
                 if signal is not None:
                     signal["weather"] = weather_for_match(
                         session, summary_json, str(event.get("date") or ""))
+                    # Referee phase 1 (Maxime validated 2026-12-29):
+                    # official page IA reader, strict validation,
+                    # absent = no adjustment. Never raises.
+                    from . import referee as _ref
+                    signal["referee"] = _ref.referee_for_match(
+                        session, key, model, league, sides["home"],
+                        sides["away"], str(event.get("date") or "")[:10],
+                        referee_cache)
                 if signal is None:
                     stats["skipped"] += 1
                     continue

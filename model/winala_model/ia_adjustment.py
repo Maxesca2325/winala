@@ -39,6 +39,7 @@ ABSENCE_CAP = 0.03
 WEATHER_CAP = 0.01
 FATIGUE_CAP = 0.015
 STAKES_CAP = 0.005
+REFEREE_CAP = 0.005  # 0.5 point, extreme deviation only
 DOUBTFUL_WEIGHT = 0.5
 TABLE = "/rest/v1/freemodel_context_observations"
 
@@ -59,7 +60,7 @@ def factors_for_signal(signal: dict | None) -> dict:
     data = factor 0, never invented.
     """
     out = {"absences": 0.0, "weather": 0.0, "fatigue_travel": 0.0,
-           "stakes": 0.0}
+           "stakes": 0.0, "referee": 0.0}
     if not isinstance(signal, dict):
         return out
     w = signal.get("weather") if isinstance(signal.get("weather"), dict) else {}
@@ -72,6 +73,13 @@ def factors_for_signal(signal: dict | None) -> dict:
         wind = rain = 0.0; temp = None
     if wind >= 40 or rain >= 5 or (temp is not None and (temp <= 0 or temp >= 32)):
         out["weather"] = WEATHER_CAP  # harsh conditions hurt the traveller
+    # Referee: deterministic validated appointment + measured
+    # historical extreme deviation only, counts regardless of news
+    # confidence, like weather. Absent/non-extreme = 0.
+    ref = signal.get("referee") if isinstance(signal.get("referee"), dict) else {}
+    hist = ref.get("history") if isinstance(ref.get("history"), dict) else {}
+    if hist.get("extreme") and hist.get("direction") in (1, -1):
+        out["referee"] = REFEREE_CAP * hist["direction"]
     if signal.get("confidence") not in ("medium", "high"):
         return out
     def count(key):
@@ -200,6 +208,7 @@ def measurement(signal_row: dict | None, shift: float,
         "factors_points": {k: round(v * 100, 2)
                            for k, v in factors_for_signal(sig).items()},
         "weather": sig.get("weather"),
+        "referee": sig.get("referee"),
         "key_context": sig.get("key_context") or "",
         "dixon_pure_1x2": {k: round(pure_mk[k], 4)
                            for k in ("home", "draw", "away")},

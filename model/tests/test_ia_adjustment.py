@@ -3,7 +3,8 @@ import unittest
 
 from winala_model.ia_adjustment import (MAX_SHIFT, adjusted_matrix,
                                         load_signals, measurement,
-                                        shift_for_signal, signal_for_match)
+                                        factors_for_signal, shift_for_signal,
+                                        signal_for_match)
 from winala_model.markets import markets_from_matrix
 
 
@@ -19,14 +20,35 @@ class ShiftTest(unittest.TestCase):
         self.assertEqual(shift_for_signal(sig("low", aa=["X", "Y"])), 0.0)
         self.assertEqual(shift_for_signal(sig("high")), 0.0)
 
-    def test_one_net_absence_one_point_capped_at_two(self):
+    def test_one_net_absence_one_point_absence_factor_capped_at_three(self):
         self.assertAlmostEqual(shift_for_signal(sig(aa=["X"])), 0.01)
         self.assertAlmostEqual(shift_for_signal(sig(ha=["X"])), -0.01)
         self.assertAlmostEqual(
-            shift_for_signal(sig(aa=["A", "B", "C", "D"])), MAX_SHIFT)
+            shift_for_signal(sig(aa=["A", "B", "C", "D"])), 0.03)
         self.assertAlmostEqual(
             shift_for_signal(sig(ha=["A", "B"], aa=["C"])), -0.01)
         self.assertAlmostEqual(shift_for_signal(sig(ad=["X", "Y"])), 0.01)
+
+
+    def test_beta_factors_weather_fatigue_stakes_total_cap_five(self):
+        s = sig(aa=["A", "B", "C"])
+        s.update({"weather": {"wind_kmh": 55, "precip_mm": 0, "temp_c": 10},
+                  "away_fatigue": True, "away_long_travel": True,
+                  "home_must_win": True})
+        f = factors_for_signal(s)
+        self.assertAlmostEqual(f["absences"], 0.03)
+        self.assertAlmostEqual(f["weather"], 0.01)
+        self.assertAlmostEqual(f["fatigue_travel"], 0.015)
+        self.assertAlmostEqual(f["stakes"], 0.005)
+        self.assertAlmostEqual(shift_for_signal(s), MAX_SHIFT)
+        self.assertEqual(MAX_SHIFT, 0.05)
+
+    def test_weather_counts_even_low_confidence_missing_is_zero(self):
+        s = sig("low", aa=["A"])
+        s["weather"] = {"wind_kmh": 10, "precip_mm": 8, "temp_c": 12}
+        self.assertAlmostEqual(shift_for_signal(s), 0.01)
+        s["weather"] = None
+        self.assertEqual(shift_for_signal(s), 0.0)
 
 
 class MatrixTest(unittest.TestCase):

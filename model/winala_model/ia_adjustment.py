@@ -6,9 +6,10 @@ Mechanism, bounded and measured:
 
 - Dixon stays the base. The FreeModel signal (absences named in ESPN
   news, confidence medium/high only) shifts the home 1X2 probability
-  by at most MAX_SHIFT = 2 percentage points, against the team with
-  more named absences (doubtful count half). One net absence = 1
-  point, two or more = the 2-point cap. Low confidence, no signal,
+  by at most MAX_SHIFT = 5 percentage points during the beta test
+  (Maxime, 2026-12-29: beta is for learning fast). Factors, each
+  bounded: absences 1 point each capped 3, severe weather 1 point
+  toward home, fatigue/travel capped 1.5, stakes capped 0.5. Low confidence, no signal,
   no key, missing table: Dixon pure, untouched (fail-safe).
 - The shift is applied BEFORE sealing, on new analyses only, by
   tilting the expected-goals rates and re-solving the coherent
@@ -28,8 +29,12 @@ import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-MAX_SHIFT = 0.02          # 2 percentage points, hard cap
+MAX_SHIFT = 0.05          # 5 points hard cap during beta test
 PER_ABSENCE = 0.01        # 1 point per net named absence
+ABSENCE_CAP = 0.03
+WEATHER_CAP = 0.01
+FATIGUE_CAP = 0.015
+STAKES_CAP = 0.005
 DOUBTFUL_WEIGHT = 0.5
 TABLE = "/rest/v1/freemodel_context_observations"
 
@@ -40,25 +45,54 @@ def _norm(name: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
-def shift_for_signal(signal: dict | None) -> float:
-    """Signed home-probability shift from a FreeModel signal.
+def factors_for_signal(signal: dict | None) -> dict:
+    """Bounded factor breakdown in probability points (signed home).
 
-    Positive: away side more weakened, home probability rises.
-    Zero unless confidence is medium/high and absences are named.
+    Absences need medium/high confidence. Weather is deterministic
+    Open-Meteo data sealed in the signal, so it counts even when the
+    news text was thin. Fatigue/travel/stakes are factual flags the
+    IA extracted from news, medium/high confidence only. Missing
+    data = factor 0, never invented.
     """
+    out = {"absences": 0.0, "weather": 0.0, "fatigue_travel": 0.0,
+           "stakes": 0.0}
     if not isinstance(signal, dict):
-        return 0.0
+        return out
+    w = signal.get("weather") if isinstance(signal.get("weather"), dict) else {}
+    try:
+        wind = float(w.get("wind_kmh") or 0)
+        rain = float(w.get("precip_mm") or 0)
+        temp = w.get("temp_c")
+        temp = float(temp) if temp is not None else None
+    except (TypeError, ValueError):
+        wind = rain = 0.0; temp = None
+    if wind >= 40 or rain >= 5 or (temp is not None and (temp <= 0 or temp >= 32)):
+        out["weather"] = WEATHER_CAP  # harsh conditions hurt the traveller
     if signal.get("confidence") not in ("medium", "high"):
-        return 0.0
-
-    def count(key: str) -> int:
+        return out
+    def count(key):
         v = signal.get(key)
         return len(v) if isinstance(v, list) else 0
-
     home_weak = count("home_absences") + DOUBTFUL_WEIGHT * count("home_doubtful")
     away_weak = count("away_absences") + DOUBTFUL_WEIGHT * count("away_doubtful")
-    net = away_weak - home_weak
-    return max(-MAX_SHIFT, min(MAX_SHIFT, net * PER_ABSENCE))
+    out["absences"] = max(-ABSENCE_CAP, min(ABSENCE_CAP,
+                                            (away_weak - home_weak) * PER_ABSENCE))
+    fatigue = 0.0
+    if signal.get("away_fatigue"): fatigue += 0.01
+    if signal.get("home_fatigue"): fatigue -= 0.01
+    if signal.get("away_long_travel"): fatigue += 0.005
+    out["fatigue_travel"] = max(-FATIGUE_CAP, min(FATIGUE_CAP, fatigue))
+    stakes = 0.0
+    if signal.get("home_must_win"): stakes += STAKES_CAP
+    if signal.get("away_must_win"): stakes -= STAKES_CAP
+    out["stakes"] = max(-STAKES_CAP, min(STAKES_CAP, stakes))
+    return out
+
+
+def shift_for_signal(signal: dict | None) -> float:
+    """Signed home shift, total hard-capped at MAX_SHIFT (5 pts beta)."""
+    total = sum(factors_for_signal(signal).values())
+    return max(-MAX_SHIFT, min(MAX_SHIFT, total))
 
 
 def load_signals(db, now: datetime | None = None) -> list[dict]:
@@ -158,6 +192,11 @@ def measurement(signal_row: dict | None, shift: float,
         "home_doubtful": sig.get("home_doubtful") or [],
         "away_doubtful": sig.get("away_doubtful") or [],
         "model": (signal_row or {}).get("model"),
+        "beta_cap": True,
+        "factors_points": {k: round(v * 100, 2)
+                           for k, v in factors_for_signal(sig).items()},
+        "weather": sig.get("weather"),
+        "key_context": sig.get("key_context") or "",
         "dixon_pure_1x2": {k: round(pure_mk[k], 4)
                            for k in ("home", "draw", "away")},
         "adjusted_1x2": {k: round(adj_mk[k], 4)

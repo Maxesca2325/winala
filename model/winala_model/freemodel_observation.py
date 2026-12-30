@@ -57,7 +57,11 @@ SYSTEM_PROMPT = (
     "courte de contexte factuel, ou chaîne vide), confidence "
     "(\"low\", \"medium\" ou \"high\" selon la clarté du texte). "
     "N'invente aucun nom : si le texte ne nomme personne, listes "
-    "vides et confidence \"low\"."
+    "vides et confidence \"low\". Ajoute aussi ces clés booléennes, "
+    "true seulement si le texte le dit explicitement : home_fatigue, "
+    "away_fatigue (calendrier chargé, match récent, prolongation), "
+    "away_long_travel (long déplacement du visiteur), home_must_win, "
+    "away_must_win (enjeu décisif : titre, relégation, qualification)."
 )
 
 
@@ -124,6 +128,11 @@ def parse_signal(text: str) -> dict | None:
         "key_context": context.strip()[:300]
         if isinstance(context, str) else "",
         "confidence": confidence,
+        "home_fatigue": raw.get("home_fatigue") is True,
+        "away_fatigue": raw.get("away_fatigue") is True,
+        "away_long_travel": raw.get("away_long_travel") is True,
+        "home_must_win": raw.get("home_must_win") is True,
+        "away_must_win": raw.get("away_must_win") is True,
     }
 
 
@@ -209,6 +218,50 @@ def _ask(session, key: str, model: str, league: str, sides: dict,
     return parse_signal(content), usage
 
 
+def weather_for_match(session, summary: dict, kickoff_iso: str):
+    """Open-Meteo forecast at venue city/kickoff, no key. None on any
+    failure: missing weather means factor 0, never invented."""
+    try:
+        venue = ((summary.get("gameInfo") or {}).get("venue") or {})
+        address = venue.get("address") or {}
+        city = str(address.get("city") or "").strip()
+        if not city:
+            return None
+        kickoff = datetime.fromisoformat(
+            str(kickoff_iso or "").replace("Z", "+00:00"))
+        r = session.get("https://geocoding-api.open-meteo.com/v1/search",
+                        params={"name": city, "count": 1},
+                        timeout=15, headers={"User-Agent": "winala-model/1.0"})
+        r.raise_for_status()
+        results = r.json().get("results") or []
+        if not results:
+            return None
+        lat, lon = results[0]["latitude"], results[0]["longitude"]
+        r = session.get("https://api.open-meteo.com/v1/forecast",
+                        params={"latitude": lat, "longitude": lon,
+                                "hourly": "temperature_2m,precipitation,wind_speed_10m",
+                                "timezone": "UTC",
+                                "start_date": kickoff.date().isoformat(),
+                                "end_date": kickoff.date().isoformat()},
+                        timeout=15, headers={"User-Agent": "winala-model/1.0"})
+        r.raise_for_status()
+        hourly = r.json().get("hourly") or {}
+        times = hourly.get("time") or []
+        target = kickoff.strftime("%Y-%m-%dT%H:00")
+        if target not in times:
+            return None
+        i = times.index(target)
+        def val(key):
+            series = hourly.get(key) or []
+            return series[i] if i < len(series) else None
+        return {"city": city, "temp_c": val("temperature_2m"),
+                "precip_mm": val("precipitation"),
+                "wind_kmh": val("wind_speed_10m"),
+                "source": "open-meteo"}
+    except Exception:
+        return None
+
+
 def collect(db, now: datetime | None = None, dry_run: bool = False,
             session=None) -> dict:
     """Observe upcoming matches' news context. Never raises.
@@ -274,7 +327,8 @@ def collect(db, now: datetime | None = None, dry_run: bool = False,
                         f"?event={event_id}", timeout=20,
                         headers={"User-Agent": "winala-model/1.0"})
                     r.raise_for_status()
-                    headlines, text = news_text(r.json())
+                    summary_json = r.json()
+                    headlines, text = news_text(summary_json)
                 except Exception as e:
                     print(f"OBSERVATION FREEMODEL {league} match "
                           f"{event_id} summary illisible ({e})")
@@ -314,6 +368,9 @@ def collect(db, now: datetime | None = None, dry_run: bool = False,
                     stats["skipped"] += 1
                     continue
                 stats["called"] += 1
+                if signal is not None:
+                    signal["weather"] = weather_for_match(
+                        session, summary_json, str(event.get("date") or ""))
                 if signal is None:
                     stats["skipped"] += 1
                     continue

@@ -8,6 +8,7 @@ import { BatchBar, BatchResults, type BatchReport } from "./batch-unlock";
 import { LEAGUES } from "@/lib/demo-data";
 import { haitiDayRange, haitiTime, sb, teamFromName, useAuth, type MatchCard } from "@/lib/backend";
 import { isSelectable, matchCost } from "@/lib/batch-unlock-core";
+import { dedupeLegacy } from "@/lib/dedupe-core";
 
 /**
  * The match list, plus (7B) analysing several matches at once: a selection
@@ -35,7 +36,7 @@ export function LiveMatchList() {
     sb()
       .rpc("match_cards", { p_from: from, p_to: to })
       .then(({ data, error: e }) => {
-        if (alive) setResult({ key, cards: (data as MatchCard[] | null) ?? [], error: Boolean(e) });
+        if (alive) setResult({ key, cards: dedupeLegacy((data as MatchCard[] | null) ?? []), error: Boolean(e) });
       });
     return () => {
       alive = false;
@@ -55,7 +56,7 @@ export function LiveMatchList() {
       sb()
         .rpc("search_matches", { p_query: query })
         .then(({ data }) => {
-          if (alive) setSearch((data as MatchCard[] | null) ?? []);
+          if (alive) setSearch(dedupeLegacy((data as MatchCard[] | null) ?? []));
         });
     }, 300);
     return () => {

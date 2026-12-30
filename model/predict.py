@@ -79,6 +79,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    if not args.dry_run:
+        # Maxime, 2026-12-29: one sealing flow only. The Paryaj pipeline
+        # (daily_tickets/app_analyses) seals every analysis; this old
+        # SportScore flow sealing the same matches under other spellings
+        # created the duplicate history. Publishing here is disabled for
+        # good; settlement of old ss- rows is covered by
+        # app_analyses.settle_open_matches (every prefix).
+        print("SportScore sealing disabled (Maxime 2026-12-29): "
+              "the Paryaj pipeline is the only flow that seals. "
+              "Nothing published.")
+        return
     now = pd.Timestamp.now(tz="UTC")
     preds = build(now)
     frees = free_matches(preds)

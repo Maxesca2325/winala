@@ -298,7 +298,9 @@ def read_upcoming(client: Client, days: int = 10, now: datetime | None = None) -
     # filter parameters the site ignores are not used. We page until the
     # horizon, keeping only covered leagues, then read each kept match once
     # for its full markets (the list carries only the main market).
+    from .youth_guard import youth_reason
     kept: list[tuple[dict, LeagueMap]] = []
+    youth_rejected: list[dict] = []
     seen: set[int] = set()
     pages = scanned = 0
     offset = 0
@@ -317,7 +319,16 @@ def read_upcoming(client: Client, days: int = 10, now: datetime | None = None) -
                     and event.get("stateDetails") == "NotStarted"
                     and not event.get("isVirtual")
                     and event["id"] not in seen):
+                # Youth guard (Maxime 2026-12-29): U18/U19/U21/reserve
+                # never enters, logged with reason. B teams stay.
+                reason = youth_reason(event.get("homeTeamName"),
+                                      event.get("awayTeamName"),
+                                      event.get("categoryPath"))
                 seen.add(event["id"])
+                if reason:
+                    youth_rejected.append({"paryaj_event_id": event["id"],
+                                           "reason": reason})
+                    continue
                 kept.append((event, league))
         last_kickoff = _kickoff(page[-1])
         if len(page) < PAGE_SIZE or (last_kickoff and last_kickoff > horizon):
@@ -349,6 +360,7 @@ def read_upcoming(client: Client, days: int = 10, now: datetime | None = None) -
         "leagues_missing_today": missing,
         "matches_per_league": per_league,
         "detail_errors": detail_errors,
+        "youth_rejected": youth_rejected,
         "stats": {"pages_scanned": pages, "events_scanned": scanned,
                   "matches_kept": len(matches),
                   "selections": sum(len(m["selections"]) for m in matches),

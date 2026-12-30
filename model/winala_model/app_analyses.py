@@ -134,6 +134,25 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
         h = data.load_history(DIVISIONS[lg], first_year)
         history[lg], known[lg] = h, set(h.HomeTeam) | set(h.AwayTeam)
     accepted, rejected = match_matches(read["matches"], known)
+    # Youth guard, second layer (Maxime 2026-12-29) + one sealing per
+    # match: canonical teams + league + kickoff day is the identity, so
+    # the same match under two spellings or two Paryaj ids seals once,
+    # with the Paryaj display name the user finds on Paryaj Lakay.
+    from .youth_guard import youth_reason
+    clean, seen_matches = [], set()
+    for m in accepted:
+        reason = youth_reason(m.get("home_team"), m.get("away_team"))
+        if reason:
+            rejected.append({**{k: m.get(k) for k in ("paryaj_event_id", "winala_league_id", "kickoff_utc", "home_team", "away_team")}, "reason": reason})
+            continue
+        identity = (m["winala_league_id"], m.get("winala_home"),
+                    m.get("winala_away"), str(m["kickoff_utc"])[:10])
+        if identity in seen_matches:
+            rejected.append({**{k: m.get(k) for k in ("paryaj_event_id", "winala_league_id", "kickoff_utc", "home_team", "away_team")}, "reason": "doublon du même match, une seule analyse scellée"})
+            continue
+        seen_matches.add(identity)
+        clean.append(m)
+    accepted = clean
     payloads = []
     for lg in leagues:
         rows = [m for m in accepted if m["winala_league_id"] == lg

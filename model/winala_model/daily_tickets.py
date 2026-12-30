@@ -311,6 +311,16 @@ def main(argv: list[str] | None = None) -> int:
     espn_observation.collect(db, now, days=2 if args.settle_only else 4,
                              dry_run=args.dry_run)
 
+    # 1d. Dixon + IA, observation only (Maxime, 2026-12-29): the
+    # FreeModel layer reads ESPN news context of upcoming matches
+    # and seals a structured absence signal. Full runs only, capped
+    # calls per day to protect the free tokens, never raises, never
+    # touches a probability. Needs env FREEMODEL_API mapped from
+    # the repository secret of the same name in tickets.yml.
+    if not args.settle_only:
+        from . import freemodel_observation
+        freemodel_observation.collect(db, now, dry_run=args.dry_run)
+
     if args.settle_only:
         print("RÈGLEMENT SEUL (horaire) : terminé, aucun Paryaj lu, "
               "aucune analyse ni ticket touchés")

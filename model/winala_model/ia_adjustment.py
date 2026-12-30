@@ -232,9 +232,14 @@ def adjusted_matrix(lam, mu, rho, market_1x2, market_over, weight,
 
 
 def measurement(signal_row: dict | None, shift: float,
-                pure_mk: dict, adj_mk: dict) -> dict:
+                pure_mk: dict, adj_mk: dict,
+                extra_factors: dict | None = None) -> dict:
     """Dixon pure vs adjusted, stored in the analysis for measurement."""
     sig = (signal_row or {}).get("signal") or {}
+    factors = {k: round(v * 100, 2)
+               for k, v in factors_for_signal(sig).items()}
+    for k, v in (extra_factors or {}).items():
+        factors[k] = round(v * 100, 2)
     return {
         "active": bool(shift),
         "shift_points": round(shift * 100, 2),
@@ -246,8 +251,7 @@ def measurement(signal_row: dict | None, shift: float,
         "away_doubtful": sig.get("away_doubtful") or [],
         "model": (signal_row or {}).get("model"),
         "beta_cap": True,
-        "factors_points": {k: round(v * 100, 2)
-                           for k, v in factors_for_signal(sig).items()},
+        "factors_points": factors,
         "weather": sig.get("weather"),
         "referee": sig.get("referee"),
         "key_context": sig.get("key_context") or "",

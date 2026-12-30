@@ -231,7 +231,11 @@ def analyse(paryaj: dict, now, window_days: float = 4.0, first_year: int = 2023,
             from .ia_adjustment import (adjusted_matrix, shift_for_signal,
                                         signal_for_match)
             row = signal_for_match(m, signals or [])
-            shift = shift_for_signal((row or {}).get("signal"))
+            from .past_stats import domination_shift
+            dom = domination_shift(history[lg], m["winala_home"],
+                                   m["winala_away"], pd.Timestamp(now))
+            shift = max(-0.05, min(0.05,
+                        shift_for_signal((row or {}).get("signal")) + dom))
             mat, _pure = adjusted_matrix(lam, mu, fit.rho, m1, over,
                                          blend if m1 is not None else 0.0, shift)
             best = best_selection(m, apply_params(markets_from_matrix(mat), lg, learned))

@@ -190,14 +190,21 @@ def analyse_matches(read: dict, now: datetime, first_year: int = 2023,
                     ia_diag["reasons"][reason] = ia_diag["reasons"].get(reason, 0) + 1
             else:
                 ia_diag["unmatched_matches"] += 1
-            shift = shift_for_signal((row or {}).get("signal"))
+            # Past-match stats domination (Maxime, 2026-12-30):
+            # backtest-proven factor, capped 2 pts inside beta 5.
+            from .past_stats import domination_shift
+            dom = domination_shift(history[lg], m["winala_home"],
+                                   m["winala_away"], pd.Timestamp(now))
+            shift = max(-0.05, min(0.05,
+                        shift_for_signal((row or {}).get("signal")) + dom))
             mat, pure_mat = adjusted_matrix(
                 lam, mu, fit.rho, m1, over,
                 blend if m1 is not None else 0.0, shift)
             mk = apply_params(markets_from_matrix(mat), lg, learned)
             ia = measurement(row, shift,
                              apply_params(markets_from_matrix(pure_mat), lg, learned),
-                             mk) if row else None
+                             mk, extra_factors={"domination": dom}) \
+                if (row or dom) else None
             if shift:
                 print(f"AJUSTEMENT IA {m['home_team']} - {m['away_team']} : "
                       f"{shift * 100:+.1f} point(s) domicile "

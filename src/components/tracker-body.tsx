@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock3, Lock, Minus, X } from "lucide-react";
 import { LIVE, sb } from "@/lib/backend";
-import { summarize, summaryFromDb, type TrackerSummaryRow } from "@/lib/tracker-summary";
+import { highConfidenceShowcase, summarize, summaryFromDb, type TrackerSummaryRow } from "@/lib/tracker-summary";
 import type { TrackerRow } from "@/lib/tracker-types";
 import { trackerRowShowsExactScore } from "@/lib/exact-score-core";
 import { dedupeLegacy } from "@/lib/dedupe-core";
@@ -20,6 +20,15 @@ const fmt = new Intl.DateTimeFormat("fr-HT", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+const fmtDay = new Intl.DateTimeFormat("fr-HT", {
+  timeZone: "America/Port-au-Prince",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const pct1 = (v: number) => `${(v * 100).toFixed(1).replace(".", ",")} %`;
 
 interface Group {
   match_id: string;
@@ -127,6 +136,7 @@ export function TrackerBody() {
 
   const s = summaryFromDb(dbSummary, market)
     ?? summarize(market === "Tous" ? rows : rows.filter((r) => r.market === market));
+  const showcase = highConfidenceShowcase(market === "Tous" ? rows : rows.filter((r) => r.market === market));
   const played = groups.filter((g) => g.played).sort((a, b) => +new Date(b.kickoff) - +new Date(a.kickoff));
   const sealed = groups.filter((g) => !g.played).sort((a, b) => +new Date(a.kickoff) - +new Date(b.kickoff));
 
@@ -161,6 +171,40 @@ export function TrackerBody() {
         ))}
       </dl>
       {s.brier !== null && <p className="mt-3 text-sm text-text-2">Score de Brier : {s.brier.toFixed(3).replace(".", ",")}</p>}
+
+      {showcase && (
+        <section className="mt-8" aria-labelledby="haute-confiance">
+          <h2 id="haute-confiance" className="text-base font-semibold">Haute confiance, 60 % et plus</h2>
+          <p className="mt-1 max-w-xl text-sm text-text-2">
+            Sur la fenêtre récente affichée ci-dessous, les pronostics scellés réglés où le modèle
+            annonçait au moins 60 %, score exact exclu. À lire à côté de l&apos;historique complet
+            ci-dessus, jamais à sa place.
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-4">
+            <div className="bg-surface px-4 py-4">
+              <dt className="text-xs text-text-2">Réussite</dt>
+              <dd className="font-display text-3xl text-accent-ink">{pct1(showcase.rate)}</dd>
+            </div>
+            <div className="bg-surface px-4 py-4">
+              <dt className="text-xs text-text-2">Pronostics réglés</dt>
+              <dd className="font-display text-3xl">{showcase.wins}/{showcase.settled}</dd>
+            </div>
+            <div className="bg-surface px-4 py-4">
+              <dt className="text-xs text-text-2">Confiance moyenne</dt>
+              <dd className="font-display text-3xl">{pct1(showcase.meanConfidence)}</dd>
+            </div>
+            <div className="bg-surface px-4 py-4">
+              <dt className="text-xs text-text-2">Par jour</dt>
+              <dd className="font-display text-3xl">{showcase.perDay.toFixed(1).replace(".", ",")}</dd>
+            </div>
+          </dl>
+          {showcase.from && showcase.to && (
+            <p className="mt-3 text-sm text-text-2">
+              Période : {fmtDay.format(showcase.from)} au {fmtDay.format(showcase.to)}, coups d&apos;envoi heure Haïti.
+            </p>
+          )}
+        </section>
+      )}
 
       {groups.length === 0 ? (
         <div className="mt-6 flex flex-col items-center gap-2 rounded-card border border-dashed border-line px-6 py-12 text-center">

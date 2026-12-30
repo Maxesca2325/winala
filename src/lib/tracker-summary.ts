@@ -15,6 +15,35 @@ export function summarize(rows: TrackerRow[]) {
   return { settled: settled.length, wins, rate: settled.length ? wins / settled.length : null, brier, expected };
 }
 
+/** High-confidence showcase beside the full history (Maxime, 2026-12-30):
+ * sealed settled picks only, threshold 60%+, exact score kept separate.
+ * Carries threshold, sample, period and mean confidence next to its rate. */
+export function highConfidenceShowcase(rows: TrackerRow[], threshold = 0.6) {
+  const settled = rows.filter(
+    (r): r is TrackerRow & { probability: number } =>
+      (r.result === "WIN" || r.result === "LOSS") &&
+      r.probability !== null &&
+      Number(r.probability) >= threshold &&
+      r.market !== "Score exact",
+  );
+  if (!settled.length) return null;
+  const wins = settled.filter((r) => r.result === "WIN").length;
+  const times = settled.map((r) => +new Date(r.kickoff_time)).filter(Number.isFinite);
+  const from = times.length ? new Date(Math.min(...times)) : null;
+  const to = times.length ? new Date(Math.max(...times)) : null;
+  const days = from && to ? Math.max(1, Math.round((+to - +from) / 86400000) + 1) : 1;
+  return {
+    threshold,
+    settled: settled.length,
+    wins,
+    rate: wins / settled.length,
+    meanConfidence: settled.reduce((s, r) => s + Number(r.probability), 0) / settled.length,
+    from,
+    to,
+    perDay: settled.length / days,
+  };
+}
+
 export interface TrackerSummaryRow {
   market: string;
   settled: number;

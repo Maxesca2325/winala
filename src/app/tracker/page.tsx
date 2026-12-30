@@ -32,6 +32,11 @@ export default function TrackerPage() {
             étaient parfaitement justes. Si on gagne beaucoup moins que l&apos;attendu, le modèle est trop optimiste.
           </p>
           <p>
+            <strong className="text-text">Haute confiance</strong> : la même histoire, mais seulement les pronostics réglés
+            où le modèle annonçait au moins 60 %, sur la fenêtre récente affichée, avec leur nombre, leur période et leur
+            confiance moyenne. Elle se lit à côté du taux complet, qui couvre aussi les matchs serrés.
+          </p>
+          <p>
             <strong className="text-text">Empreinte</strong> : avant le coup d&apos;envoi, le pronostic est scellé. On publie seulement
             son empreinte (SHA-256). Après le match, le pronostic et le code de vérification apparaissent : chacun peut recalculer
             l&apos;empreinte et vérifier qu&apos;on n&apos;a rien changé.
